@@ -108,6 +108,7 @@
           <option value="rsvp-yes">참석 회신</option>
           <option value="rsvp-no">불참 회신</option>
           <option value="rsvp-none">회신 없음 (청첩장 받은 분)</option>
+          <option value="rsvp-sent-none">카드 보냄 · 회신 없음</option>
         </select>
       </div>
       <input id="fName" class="input" type="search" placeholder="이름 검색" oninput="renderList()" autocomplete="off">
@@ -135,6 +136,11 @@
       <div class="rl-head">회신한 분</div>
       <div class="rl-desc">수정: 참석 여부·인원 변경 · 삭제: 회신만 지움 (명단은 그대로)</div>
       <ul class="rsvp-list" id="rsvpList"></ul>
+      <div class="rl-head" style="margin-top:18px">그룹별 카드 회신 <span class="muted" style="font-weight:600">카드 보낸 분 기준</span></div>
+      <div class="tbl-wrap"><table class="tbl" id="rsvpGroupTable"></table></div>
+      <div class="rl-head" style="margin-top:18px">카드 보냈는데 회신 없는 분 <span class="muted" id="noReplyCount" style="font-weight:600"></span></div>
+      <div class="rl-desc">오래 기다린 분부터 · 전화 등으로 들은 회신은 [수정]에서 넣을 수 있습니다</div>
+      <ul class="rsvp-list" id="noReplyList"></ul>
     </div>
     <div class="card">
       <h2>계좌별 누적액 <span class="muted">받은 곳 기준</span></h2>
@@ -535,6 +541,7 @@ function renderList() {
     if (fs === 'rsvp-yes' && !(rsvpOf(g) && rsvpOf(g).answer === 'yes')) return false;
     if (fs === 'rsvp-no' && !(rsvpOf(g) && rsvpOf(g).answer === 'no')) return false;
     if (fs === 'rsvp-none' && !(g.invited && !rsvpOf(g))) return false;
+    if (fs === 'rsvp-sent-none' && !(cardSent(g) && !rsvpOf(g))) return false;
     if (fs.indexOf('acct:') === 0 && !(bankGift(g) && g.bankAcct === fs.slice(5))) return false;
     if (q && String(g.name).replace(/\s/g, '').indexOf(q) < 0) return false;
     return true;
@@ -861,6 +868,14 @@ function invBreakdown() {
   if (c.none) parts.push('미지정 ' + c.none);
   return parts.join(' · ');
 }
+// 초대 카드를 실제로 '보냄'으로 표시한 분
+function cardSent(g) { return !!(g.cardToken && g.cardSentAt); }
+// 보낸 때를 "오늘 보냄 / 3일 전 보냄"처럼
+function sentAgo(ts) {
+  if (!ts) return '보냄';
+  var days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86400000);
+  return days <= 0 ? '오늘 보냄' : days + '일 전 보냄';
+}
 function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 + '%' : '-'; }
 
 function renderStats() {
@@ -878,20 +893,44 @@ function renderStats() {
   }).join('');
 
   // 참석 회신
-  var rs = { yes: 0, yesHead: 0, no: 0, none: 0, cards: 0, cardsNone: 0, yesVisited: 0, self: 0 };
+  var rs = { yes: 0, yesHead: 0, no: 0, none: 0, noneUnsent: 0, cards: 0, cardsNone: 0, yesVisited: 0, self: 0 };
   guestArr().forEach(function (g) {
     var r = rsvpOf(g);
     // 링크만 만든 분이 아니라 실제로 '보냄'으로 표시된 분만 셈
-    if (g.cardToken && g.cardSentAt) { rs.cards++; if (!r) rs.cardsNone++; }
+    if (cardSent(g)) { rs.cards++; if (!r) rs.cardsNone++; }
     if (r && r.self) rs.self++;
     if (r && r.answer === 'yes') { rs.yes++; rs.yesHead += r.count; if (g.visited) rs.yesVisited++; }
     else if (r) rs.no++;
-    else if (g.invited) rs.none++;
+    else if (g.invited) { rs.none++; if (!cardSent(g)) rs.noneUnsent++; }
   });
+  // 회신 없음은 '카드 보냈는데 회신 없음'과 '카드 아직 안 보냄'으로 나눔
   $('rsvpTable').innerHTML = '<tr><th>구분</th><th>명단</th><th>오실 인원<small>본인 포함</small></th></tr>' +
     '<tr><td>참석 회신</td><td>' + rs.yes + '</td><td>' + rs.yesHead + '</td></tr>' +
     '<tr><td>불참 회신</td><td>' + rs.no + '</td><td>-</td></tr>' +
-    '<tr><td>회신 없음<small>청첩장 받은 분</small></td><td>' + rs.none + '</td><td>-</td></tr>';
+    '<tr><td>회신 없음 · 카드 보냄<small>카드를 받고 아직 회신하지 않은 분</small></td><td><b style="color:var(--accent)">' + rs.cardsNone + '</b></td><td>-</td></tr>' +
+    '<tr><td>회신 없음 · 카드 안 보냄<small>청첩장 받은 분 중 카드를 아직 안 보낸 분</small></td><td>' + rs.noneUnsent + '</td><td>-</td></tr>';
+  // 그룹별 카드 회신 (카드를 보낸 분이 있는 그룹만)
+  var rgRows = sortedGroups().map(function (gr) {
+    var s = guestArr().filter(function (g) { return g.groupId === gr.id && cardSent(g); });
+    var rep = s.filter(function (g) { return rsvpOf(g); }).length;
+    return { name: gr.name, sent: s.length, rep: rep };
+  }).filter(function (x) { return x.sent; });
+  var rgSent = 0, rgRep = 0;
+  $('rsvpGroupTable').innerHTML = rgRows.length
+    ? '<tr><th>그룹</th><th>카드 보냄</th><th>회신</th><th>회신 없음</th></tr>' + rgRows.map(function (x) {
+        rgSent += x.sent; rgRep += x.rep;
+        return '<tr><td>' + esc(x.name) + '</td><td>' + x.sent + '</td><td>' + x.rep + '<small>' + pct(x.rep, x.sent) + '</small></td><td>' + (x.sent - x.rep) + '</td></tr>';
+      }).join('') + '<tr class="sum"><td>합계</td><td>' + rgSent + '</td><td>' + rgRep + '<small>' + pct(rgRep, rgSent) + '</small></td><td>' + (rgSent - rgRep) + '</td></tr>'
+    : '<tr><td class="muted" style="text-align:left;font-weight:500">아직 "보냄"으로 표시된 카드가 없습니다.</td></tr>';
+  // 카드 보냈는데 회신 없는 분: 오래 기다린 분(먼저 보낸 분)부터
+  var nr = guestArr().filter(function (g) { return cardSent(g) && !rsvpOf(g); })
+    .sort(function (a, b) { return (a.cardSentAt || 0) - (b.cardSentAt || 0) || byName(a, b); });
+  $('noReplyCount').textContent = nr.length + '명';
+  $('noReplyList').innerHTML = nr.length ? nr.map(function (g) {
+    return '<li><div class="rl-main"><b>' + esc(g.name) + '</b> <span class="rl-tag n">' + sentAgo(g.cardSentAt) + '</span>' +
+      '<div class="muted">' + esc(groupName(g.groupId)) + (g.visited ? ' · 접수됨' : '') + '</div></div>' +
+      '<button class="btn sm" onclick="openGuest(\'' + g.id + '\')">수정</button></li>';
+  }).join('') : '<li class="muted">' + (rs.cards ? '카드를 받은 분이 모두 회신했습니다.' : '아직 "보냄"으로 표시된 카드가 없습니다.') + '</li>';
   $('rsvpNote').innerHTML = [['초대 카드 보낸 분', rs.cards], ['카드 회신 없음', rs.cardsNone], ['카드에서 직접 회신', rs.self]]
     .concat(rs.yesVisited ? [['참석 회신한 분 중 접수 완료', rs.yesVisited]] : [])
     .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '명</b></div>'; }).join('');
