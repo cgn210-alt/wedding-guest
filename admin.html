@@ -353,7 +353,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=13"></script>
+<script src="common.js?v=14"></script>
 <script>
 var allowed = {};
 var _settingsLoaded = false;
@@ -373,7 +373,7 @@ function startAdmin() {
     if (!_settingsLoaded) { fillSettings(); _settingsLoaded = true; }
   });
   listen(ROOT + '/data/groups', function (s) { groups = s.val() || {}; renderGroupList(); });
-  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); renderGroupList(); renderTop(); renderCards(); });
+  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); });
   listen(ROOT + '/allowed', function (s) { allowed = s.val() || {}; renderAllowed(); });
   listen(ROOT + '/rsvp', function (s) { rsvps = s.val() || {}; renderCards(); });
 }
@@ -715,7 +715,8 @@ function markSent(id) {
     .catch(function (e) { console.warn('markSent', e); });
 }
 function unmarkSent(id) {
-  return _db.ref(ROOT + '/data/guests/' + id).update({ cardSentAt: null, cardSentBy: null })
+  // 카드를 보내서 '둘 다'가 된 분은 원래 종류(종이)로 되돌림
+  return _db.ref(ROOT + '/data/guests/' + id).update(revertPaperBoth(guests[id], { cardSentAt: null, cardSentBy: null }, ''))
     .catch(function (e) { console.warn('unmarkSent', e); });
 }
 // 목록의 '보냄 / 안 보냄'을 눌러 직접 고침
@@ -819,6 +820,7 @@ function revokeCard(id) {
     up['data/guests/' + id + '/cardToken'] = null;
     up['data/guests/' + id + '/cardSentAt'] = null;
     up['data/guests/' + id + '/cardSentBy'] = null;
+    revertPaperBoth(g, up, 'data/guests/' + id + '/');   // 카드 때문에 '둘 다'가 된 분은 종이로 되돌림
     up['cards/' + g.cardToken] = null;
     // 카드 회신과 이 분 기록에 남은 회신을 모두 지움 → 집계에서 빠짐
     if (rsvps[g.cardToken]) up['rsvp/' + g.cardToken] = null;

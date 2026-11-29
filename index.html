@@ -284,7 +284,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=12"></script>
+<script src="common.js?v=14"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -322,6 +322,7 @@ function startApp() {
   listen(ROOT + '/data/guests', function (s) {
     guests = s.val() || {};
     _loaded.guests = true;
+    syncPaperCardBoth();   // 종이 + 카드 보냄 → '둘 다'
     renderAll();
   });
   // 초대 카드에서 하객이 누른 참석 회신 (보안 규칙 rsvp 를 게시하기 전에는 읽지 못해도 나머지는 그대로 동작)
@@ -775,6 +776,8 @@ function saveModal() {
     data.rsvp = ra ? { answer: ra, count: ra === 'yes' ? rsvpCount() : 0, at: firebase.database.ServerValue.TIMESTAMP, by: _me.email } : null;
   }
   var prev = _edit.id ? guests[_edit.id] : null;
+  // 청첩장 종류를 직접 바꿨으면, 카드 때문에 자동으로 바뀌었던 기록(되돌릴 값)은 지움
+  if (prev && prev.invTypeBeforeCard && (prev.invType || '') !== (data.invType || '')) data.invTypeBeforeCard = null;
   // 회신을 '없음'으로 되돌렸으면 카드에서 받은 회신도 지움 (남아 있으면 집계에 계속 잡힘)
   var clearCardRsvp = 'rsvp' in data && !data.rsvp && prev && prev.cardToken && rsvps[prev.cardToken] ? prev.cardToken : '';
   if (visited && !(prev && prev.visited)) { data.visitedAt = firebase.database.ServerValue.TIMESTAMP; data.visitBy = _me.email; }

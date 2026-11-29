@@ -82,6 +82,27 @@ function rsvpOf(g) {
   return { answer: r.answer, count: r.answer === 'yes' ? Math.min(10, Math.max(1, Number(r.count) || 1)) : 0, at: r.at, by: r === a ? '' : (r.by || ''), self: r === a };
 }
 function rsvpText(r) { return !r ? '' : (r.answer === 'yes' ? '참석 ' + r.count + '명' : '불참'); }
+// 종이 청첩장을 받은 분에게 초대 카드(모바일)까지 '보냄'이면 청첩장 종류를 '둘 다'로 정리
+// 원래 값('paper')은 invTypeBeforeCard 에 남겨 두고, '보냄' 취소·링크 해제 때 되돌림 (revertPaperBoth)
+// 명단을 받을 때마다 부름. 바꿀 분이 없으면 아무것도 쓰지 않음
+function syncPaperCardBoth() {
+  var up = {};
+  guestArr().forEach(function (g) {
+    if (g.invType === 'paper' && g.cardToken && g.cardSentAt) {
+      up[g.id + '/invType'] = 'both';
+      up[g.id + '/invTypeBeforeCard'] = 'paper';
+    }
+  });
+  if (Object.keys(up).length) _db.ref(ROOT + '/data/guests').update(up).catch(function (e) { console.warn('paper→both', e); });
+}
+// '보냄'을 취소하거나 링크를 해제할 때 넣을 값: 위에서 바꾼 분이면 원래 종류로 되돌림
+function revertPaperBoth(g, up, prefix) {
+  if (g && g.invTypeBeforeCard) {
+    up[prefix + 'invType'] = g.invTypeBeforeCard;
+    up[prefix + 'invTypeBeforeCard'] = null;
+  }
+  return up;
+}
 function byName(a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); }
 
 // 설정값 (DB 값이 없으면 기본값)
