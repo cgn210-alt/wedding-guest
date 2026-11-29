@@ -881,7 +881,8 @@ function renderStats() {
   var rs = { yes: 0, yesHead: 0, no: 0, none: 0, cards: 0, cardsNone: 0, yesVisited: 0, self: 0 };
   guestArr().forEach(function (g) {
     var r = rsvpOf(g);
-    if (g.cardToken) { rs.cards++; if (!r) rs.cardsNone++; }
+    // 링크만 만든 분이 아니라 실제로 '보냄'으로 표시된 분만 셈
+    if (g.cardToken && g.cardSentAt) { rs.cards++; if (!r) rs.cardsNone++; }
     if (r && r.self) rs.self++;
     if (r && r.answer === 'yes') { rs.yes++; rs.yesHead += r.count; if (g.visited) rs.yesVisited++; }
     else if (r) rs.no++;

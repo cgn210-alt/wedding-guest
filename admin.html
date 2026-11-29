@@ -156,6 +156,8 @@
   .selacts .b { flex: 1; }
   .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
   .sent-tag { color: var(--ok); font-weight: 700; }
+  .sent-toggle { color: var(--sub); text-decoration: underline; text-underline-offset: 2px; }
+  .sent-toggle.sent-tag { color: var(--ok); }
   /* 차례로 보내기 창 */
   .sq-back { position: fixed; inset: 0; background: rgba(40,20,30,.45); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
   .sq { background: #fff; width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
@@ -634,7 +636,8 @@ function renderCards() {
         '<button class="b ghost" onclick="window.open(cardUrl(\'' + g.cardToken + '\'))">보기</button>' +
         '<button class="b ghost del" onclick="revokeCard(\'' + g.id + '\')">해제</button>'
       : '<button class="b ghost" onclick="makeCard(\'' + g.id + '\')">링크 만들기</button>';
-    var st = !g.cardToken ? ' · 링크 없음' : (g.cardSentAt ? ' · <span class="sent-tag">보냄</span>' : ' · 안 보냄');
+    // '보냄 / 안 보냄'을 누르면 직접 고칠 수 있음
+    var st = !g.cardToken ? ' · 링크 없음' : ' · <a href="javascript:void 0" class="sent-toggle' + (g.cardSentAt ? ' sent-tag' : '') + '" onclick="toggleSent(\'' + g.id + '\')">' + (g.cardSentAt ? '보냄' : '안 보냄') + '</a>';
     return '<li' + (g.cardToken ? ' class="wrap"' : '') + '><input type="checkbox" class="ck" ' + (_cardSel[g.id] ? 'checked ' : '') + 'onchange="toggleCardSel(\'' + g.id + '\', this.checked)">' +
       '<div class="main"><div class="nm">' + esc(g.name) + '</div><div class="sb">' + esc(groupName(g.groupId)) + st +
       (rsvpOf(g) ? ' · ' + rsvpText(rsvpOf(g)) + ' 회신' : '') + (g.visited ? ' · 접수됨' : '') + '</div></div><div class="acts">' + acts + '</div></li>';
@@ -681,16 +684,45 @@ function makeSelectedCards() {
     .then(function (n) { if (n) toast(n + '명 링크를 만들었습니다'); })
     .catch(function (e) { notice('만들지 못했습니다', e.message + '\nFirebase 보안 규칙(cards)을 게시했는지 확인해 주세요.'); });
 }
-// 보낸 것으로 표시 (카톡 보내기·복사를 누른 때)
+// 보낸 것으로 표시 / 표시 취소
 function markSent(id) {
-  var g = guests[id]; if (!g || !g.cardToken) return;
-  _db.ref(ROOT + '/data/guests/' + id).update({ cardSentAt: firebase.database.ServerValue.TIMESTAMP, cardSentBy: _me.email })
+  var g = guests[id]; if (!g || !g.cardToken) return Promise.resolve();
+  return _db.ref(ROOT + '/data/guests/' + id).update({ cardSentAt: firebase.database.ServerValue.TIMESTAMP, cardSentBy: _me.email })
     .catch(function (e) { console.warn('markSent', e); });
 }
+function unmarkSent(id) {
+  return _db.ref(ROOT + '/data/guests/' + id).update({ cardSentAt: null, cardSentBy: null })
+    .catch(function (e) { console.warn('unmarkSent', e); });
+}
+// 목록의 '보냄 / 안 보냄'을 눌러 직접 고침
+function toggleSent(id) {
+  var g = guests[id]; if (!g || !g.cardToken) return;
+  if (g.cardSentAt) ask('보냄 표시 취소', g.name + ' 님을 "안 보냄"으로 되돌릴까요?', '되돌리기').then(function (ok) { if (ok) unmarkSent(id); });
+  else ask('보냄으로 표시', g.name + ' 님께 카톡으로 카드를 보내셨나요?', '보냈습니다').then(function (ok) { if (ok) markSent(id); });
+}
+// 카카오톡에서 이 화면으로 돌아올 때까지 기다림 (휴대폰은 카카오톡 앱으로 넘어갔다 돌아옴, PC는 공유 창이 따로 뜸)
+function waitForReturn() {
+  return new Promise(function (res) {
+    var left = false, done = false;
+    function finish() { if (done) return; done = true; document.removeEventListener('visibilitychange', onVis); res(); }
+    function onVis() { if (document.hidden) left = true; else if (left) setTimeout(finish, 300); }
+    document.addEventListener('visibilitychange', onVis);
+    setTimeout(function () { if (!left) finish(); }, 2500);   // 화면을 떠나지 않은 경우(PC 공유 창)
+  });
+}
+// 카톡 보내기: 실제로 보냈는지는 카카오톡이 알려 주지 않으므로, 돌아온 뒤 한 번 물어서 '보냈습니다'일 때만 보냄으로 표시
+// 결과: true(보냄 표시함) / false
 function sendOne(id) {
-  var canSend = (window.Kakao && Kakao.isInitialized()) || !!navigator.share;   // 보낼 수 없는 환경(카카오톡 안 브라우저 등)에서는 보냄 표시를 하지 않음
-  shareCard(id);
-  if (canSend) markSent(id);
+  var g = guests[id]; if (!g || !g.cardToken) return Promise.resolve(false);
+  return shareCard(id).then(function (how) {
+    if (how !== 'kakao' && how !== 'web') return false;   // 취소했거나 보낼 수 없는 환경(복사로 대신)
+    return (how === 'kakao' ? waitForReturn() : Promise.resolve()).then(function () {
+      return ask('보내셨나요?', g.name + ' 님께 카톡을 보내셨나요?\n실제로 보낸 경우에만 "보냄"으로 표시됩니다.', '보냈습니다');
+    }).then(function (ok) {
+      if (!ok) return false;
+      return markSent(id).then(function () { toast(g.name + ' 님 보냄으로 표시했습니다'); return true; });
+    });
+  });
 }
 
 /* ---------- 차례로 보내기: 고른 분을 한 분씩 보여 주고 '카톡 보내기' → '다음 분'을 반복 ---------- */
@@ -734,9 +766,8 @@ function renderSendQueue() {
 }
 function sqSend() {
   var id = _sq.ids[_sq.i];
-  sendOne(id);
-  _sq.done[id] = true;
-  renderSendQueue();
+  // 보냈다고 확인한 경우에만 '보냈습니다'로 바꿈
+  sendOne(id).then(function (sent) { if (sent && _sq) { _sq.done[id] = true; renderSendQueue(); } });
 }
 function sqMove(d) { _sq.i = Math.max(0, _sq.i + d); renderSendQueue(); }
 function endSendQueue(finished) {
@@ -800,8 +831,9 @@ function kakaoReady() {
 // 관리자 페이지를 열 때 미리 불러 둠 (버튼을 누르자마자 공유 창이 뜨도록)
 kakaoReady().catch(function () {});
 
+// 결과(Promise): 'kakao' 카카오 공유 창을 엶 / 'web' 휴대폰 공유로 넘김 / 'abort' 취소 / 'none' 보낼 수 없어 복사 등으로 대신
 function shareCard(id) {
-  var g = guests[id]; if (!g || !g.cardToken) return;
+  var g = guests[id]; if (!g || !g.cardToken) return Promise.resolve('none');
   var card = cardUrl(g.cardToken);
   try {
     if (!window.Kakao || !Kakao.isInitialized()) throw new Error('not ready');
@@ -823,36 +855,42 @@ function shareCard(id) {
         { title: '청첩장', link: { mobileWebUrl: INVITATION_URL, webUrl: INVITATION_URL } }
       ]
     });
+    return Promise.resolve('kakao');
   } catch (e) {
     // 카카오 공유를 쓸 수 없으면 휴대폰 공유(문구 + 링크)로 보냄
     console.warn('kakao share', e);
-    shareCardWeb(id);
+    return shareCardWeb(id);
   }
 }
 
 // 휴대폰 공유 창을 열어 카카오톡 → 받을 사람을 고르면 문구와 링크가 함께 전송됨. 공유 기능이 없으면 복사로 대신
 function shareCardWeb(id) {
-  var g = guests[id]; if (!g || !g.cardToken) return;
+  var g = guests[id]; if (!g || !g.cardToken) return Promise.resolve('none');
   // 카카오톡 안의 브라우저는 공유 기능이 없음 → 크롬으로 열기 안내 (문구는 미리 복사해 둠)
   if (!navigator.share && /KAKAOTALK/i.test(navigator.userAgent)) {
     copyText(cardMessage(g)).then(function (ok) {
       ask('크롬에서 보내 주세요', '카카오톡 안에서는 "카톡 보내기"를 쓸 수 없습니다.\n크롬으로 열면 버튼 하나로 바로 보낼 수 있습니다.' +
-        (ok ? '\n\n지금 문구는 복사해 두었으니, 대화방에 붙여 넣어 보내셔도 됩니다.' : ''), '크롬으로 열기')
+        (ok ? '\n\n지금 문구는 복사해 두었으니, 대화방에 붙여 넣어 보내셔도 됩니다.\n보낸 뒤 목록의 "안 보냄"을 눌러 보냄으로 표시해 주세요.' : ''), '크롬으로 열기')
         .then(function (go) { if (go) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); });
     });
-    return;
+    return Promise.resolve('none');
   }
   if (!navigator.share) {
     copyText(cardMessage(g)).then(function (ok) {
-      if (ok) notice('이 기기에서는 바로 보낼 수 없습니다', '문구를 복사해 두었습니다. 카카오톡 대화방에 붙여 넣어 보내 주세요.\n휴대폰의 크롬이나 사파리에서는 "카톡 보내기"로 바로 보낼 수 있습니다.');
+      if (ok) notice('이 기기에서는 바로 보낼 수 없습니다', '문구를 복사해 두었습니다. 카카오톡 대화방에 붙여 넣어 보내 주세요.\n보낸 뒤 목록의 "안 보냄"을 눌러 보냄으로 표시해 주세요.\n휴대폰의 크롬이나 사파리에서는 "카톡 보내기"로 바로 보낼 수 있습니다.');
       else notice('직접 복사해 주세요', cardMessage(g));
     });
-    return;
+    return Promise.resolve('none');
   }
   // 링크 순서를 지키도록 링크까지 모두 문구(text)에 넣어 보냄
   // title 을 넘기면 카카오톡이 문구 앞에 "제목 - "을 덧붙이므로 문구만 보냄
-  navigator.share({ text: cardMessage(g) })
-    .catch(function (e) { if (e && e.name !== 'AbortError') { copyCard(id); } });
+  return navigator.share({ text: cardMessage(g) })
+    .then(function () { return 'web'; })
+    .catch(function (e) {
+      if (e && e.name === 'AbortError') return 'abort';
+      copyCard(id);
+      return 'none';
+    });
 }
 // 글자를 복사하고 성공 여부를 알려 줌 (클립보드 기능이 막힌 브라우저는 옛 방식으로 한 번 더 시도)
 function copyText(text) {
@@ -873,7 +911,8 @@ function copyCard(id) {
   var g = guests[id]; if (!g || !g.cardToken) return;
   var text = cardMessage(g);
   copyText(text).then(function (ok) {
-    if (ok) { toast('복사했습니다. 카카오톡에 붙여 넣으세요'); markSent(id); }
+    // 복사만으로는 보낸 것이 아니므로 보냄 표시는 하지 않음 (보낸 뒤 목록의 '안 보냄'을 눌러 표시)
+    if (ok) toast('복사했습니다. 보낸 뒤 "안 보냄"을 눌러 표시하세요');
     else notice('직접 복사해 주세요', text);
   });
 }
