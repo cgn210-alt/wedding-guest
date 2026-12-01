@@ -153,6 +153,13 @@
   .fseg button b { font-size: 15px; color: var(--text); }
   .fseg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .fseg button.on b { color: #fff; }
+  /* '회신함'을 골랐을 때 아래에 나오는 참석·불참 나누기 */
+  .rseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; padding: 8px; background: var(--gray-soft); border-radius: 12px; }
+  .rseg button { border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 9px; padding: 7px 4px; font-size: 13px; font-weight: 700; line-height: 1.3; min-width: 0; }
+  .rseg button b { display: block; font-size: 14.5px; color: var(--text); }
+  .rseg button small { display: block; font-size: 11.5px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+  .rseg button.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .rseg button.on b, .rseg button.on small { color: #fff; }
   .selbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
   .selall { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
   .selall input, .rows .ck { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; }
@@ -317,6 +324,7 @@
           <button type="button" id="cardGroupBtn" class="inp gpick" onclick="openGroupPicker()" aria-label="그룹 고르기"></button>
         </div>
         <div class="fseg" id="cardStateChips"></div>
+        <div class="rseg hidden" id="cardReplyChips"></div>
         <div class="selbar">
           <label class="selall"><input type="checkbox" id="cardAll" onchange="selectAllCards(this.checked)"> <span id="cardAllLbl">모두 선택</span></label>
           <span class="selcnt" id="cardSelCnt"></span>
@@ -622,7 +630,10 @@ function closeGroupPicker(now) {
   back.classList.remove('on');
   setTimeout(function () { back.remove(); }, 280);
 }
-function setCardState(v) { _cardState = v; renderCards(); }
+function setCardState(v) { _cardState = v; if (v !== 'replied') _cardReply = 'all'; renderCards(); }
+// '회신함' 안에서 참석·불참으로 나눠 보기
+var _cardReply = 'all';   // all 전체 회신 / yes 참석 / no 불참
+function setCardReply(v) { _cardReply = v; renderCards(); }
 function renderCards() {
   var q = $('cardSearch').value.trim().replace(/\s/g, '');
   // 청첩장 받은 분 + (청첩장 표시를 뺐어도) 링크가 있는 분
@@ -631,7 +642,8 @@ function renderCards() {
   var sent = all.filter(function (g) { return g.cardToken && g.cardSentAt; }).length;
   var noreply = all.filter(function (g) { return inCardState(g, 'noreply'); }).length;
   var replied = all.filter(function (g) { return inCardState(g, 'replied'); }).length;
-  $('cardCount').textContent = '링크 ' + made + ' · 보냄 ' + sent + ' · 회신 ' + replied + ' · 회신 없음 ' + noreply;
+  var repliedYes = all.filter(function (g) { return inCardState(g, 'replied') && rsvpOf(g).answer === 'yes'; }).length;
+  $('cardCount').textContent = '링크 ' + made + ' · 보냄 ' + sent + ' · 회신 ' + replied + '(참석 ' + repliedYes + ' · 불참 ' + (replied - repliedYes) + ') · 회신 없음 ' + noreply;
   if (_cardGroup && !groups[_cardGroup]) _cardGroup = '';
   var inGroup = all.filter(function (g) { return !_cardGroup || g.groupId === _cardGroup; });
   _cardGroupOpts = [['', '전체 그룹', all.length]].concat(sortedGroups().map(function (gr) {
@@ -645,8 +657,22 @@ function renderCards() {
     var cls = (_cardState === x[0] ? 'on' : '') + (x[0] === 'noreply' && n ? ' warn' : '') + (x[0] === 'replied' && n ? ' good' : '');
     return '<button class="' + cls + '" onclick="setCardState(\'' + x[0] + '\')"><span>' + x[1] + '</span><b>' + n + '</b></button>';
   }).join('');
+  // '회신함'을 골랐을 때만: 전체 회신 / 참석(오실 인원 합계) / 불참
+  var repl = inGroup.filter(function (g) { return inCardState(g, 'replied'); });
+  var yesL = repl.filter(function (g) { return rsvpOf(g).answer === 'yes'; });
+  var heads = yesL.reduce(function (s, g) { return s + (Number(rsvpOf(g).count) || 0); }, 0);
+  $('cardReplyChips').classList.toggle('hidden', _cardState !== 'replied');
+  $('cardReplyChips').innerHTML = [
+    ['all', '전체 회신', repl.length, ''],
+    ['yes', '참석', yesL.length, '오실 인원 ' + heads + '명'],
+    ['no', '불참', repl.length - yesL.length, '']
+  ].map(function (x) {
+    return '<button class="' + (_cardReply === x[0] ? 'on' : '') + '" onclick="setCardReply(\'' + x[0] + '\')">' + x[1] +
+      '<b>' + x[2] + '명</b>' + (x[3] ? '<small>' + x[3] + '</small>' : '') + '</button>';
+  }).join('');
   var arr = inGroup.filter(function (g) {
     if (_cardState !== 'all' && !inCardState(g, _cardState)) return false;
+    if (_cardState === 'replied' && _cardReply !== 'all' && rsvpOf(g).answer !== _cardReply) return false;
     return !q || String(g.name).replace(/\s/g, '').indexOf(q) >= 0;
   }).sort(_cardState === 'noreply'
     ? function (a, b) { return (a.cardSentAt || 0) - (b.cardSentAt || 0) || byName(a, b); }   // 회신 없음: 오래 기다린 분부터
