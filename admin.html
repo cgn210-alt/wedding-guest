@@ -987,7 +987,7 @@ function exportCsv() {
     var ga = groupName(a.groupId), gb = groupName(b.groupId);
     return ga.localeCompare(gb, 'ko') || byName(a, b);
   });
-  var lines = [['이름', '그룹', '청첩장', '청첩장 종류', '방문', '구분', '방문시각', '축의금(현장)', '계좌입금액', '입금계좌', '축의금 합계', '식권', '메모', '접수자', '참석 회신', '회신 인원', '회신 방법'].join(',')];
+  var lines = [['이름', '그룹', '청첩장', '청첩장 종류', '방문', '구분', '방문시각', '축의금(현장)', '계좌입금액', '입금계좌', '축의금 합계', '식권', '메모', '접수자', '참석 회신', '회신 인원', '회신 방법', '초대 카드', '카드 보낸 날'].join(',')];
   function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   arr.forEach(function (g) {
     lines.push([
@@ -997,7 +997,9 @@ function exportCsv() {
       g.visited ? (Number(g.gift) || 0) : '', bankGift(g) || '', bankGift(g) ? acctFull(g.bankAcct) : '', totalGift(g) || '',
       g.visited ? (Number(g.tickets) || 0) : '', g.memo || '', g.visitBy || '',
       rsvpOf(g) ? (rsvpOf(g).answer === 'yes' ? '참석' : '불참') : '', rsvpOf(g) && rsvpOf(g).answer === 'yes' ? rsvpOf(g).count : '',
-      rsvpOf(g) ? (rsvpOf(g).self ? '초대 카드' : '직접 입력') : ''
+      rsvpOf(g) ? (rsvpOf(g).self ? '초대 카드' : '직접 입력') : '',
+      !g.cardToken ? '링크 없음' : (g.cardSentAt ? '보냄' : '안 보냄'),
+      g.cardSentAt ? new Date(g.cardSentAt).toLocaleDateString('ko-KR') : ''
     ].map(cell).join(','));
   });
   var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
