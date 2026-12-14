@@ -7,7 +7,7 @@
 <title>결혼식 하객 접수 관리자</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <style>
   /* 관리자 화면은 연보라·하늘빛 (접수 화면 분홍과 구분, 관리자 썸네일과 같은 톤) */
   :root {
@@ -169,6 +169,16 @@
   .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
   .sent-tag { color: var(--ok); font-weight: 700; }
   .noreply-tag { color: var(--accent); font-weight: 700; }
+  /* 자료 정리 */
+  .cl-head { font-size: 14px; font-weight: 800; margin-bottom: 8px; }
+  .cl-head .muted { font-weight: 600; font-size: 12.5px; }
+  .cl-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .cl-name { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
+  .cl-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .cl-rec:first-of-type { border-top: 0; }
+  .cl-info { flex: 1 1 200px; font-size: 13px; line-height: 1.5; color: var(--text); }
+  .cl-memo { flex: 1 1 100%; }
+  .cl-none { padding: 4px 0 2px; }
   .sent-toggle { color: var(--sub); text-decoration: underline; text-underline-offset: 2px; }
   .sent-toggle.sent-tag { color: var(--ok); }
   /* 차례로 보내기 창 */
@@ -345,6 +355,21 @@
       </div>
       <div class="sec-bd">
         <button class="b full" onclick="exportCsv()">CSV 파일 저장</button>
+        <button class="b full" style="margin-top:8px" onclick="exportThanksCsv()">답례용 CSV 저장 <small style="font-weight:500">분류·금액·계좌·연락처·답례 여부</small></button>
+      </div>
+    </section>
+
+    <!-- 자료 정리 -->
+    <section class="sec">
+      <div class="sec-hd">
+        <h2>자료 정리 <span class="cnt" id="cleanCount">0건</span></h2>
+        <p>같은 그룹에 같은 이름이 두 번 등록되면 인원과 금액이 이중으로 잡힙니다. 기록이 적은 쪽을 지워 주세요. 다른 그룹의 동명이인은 메모로 구분해 두면 접수대에서 헷갈리지 않습니다.</p>
+      </div>
+      <div class="sec-bd">
+        <div class="cl-head">중복 등록 의심 <span class="muted">같은 그룹 · 같은 이름</span></div>
+        <div id="dupList"></div>
+        <div class="cl-head" style="margin-top:16px">메모 없는 동명이인 <span class="muted">다른 그룹 · 같은 이름</span></div>
+        <div id="homoList"></div>
       </div>
     </section>
 
@@ -361,7 +386,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=14"></script>
+<script src="common.js?v=15"></script>
 <script>
 var allowed = {};
 var _settingsLoaded = false;
@@ -381,7 +406,7 @@ function startAdmin() {
     if (!_settingsLoaded) { fillSettings(); _settingsLoaded = true; }
   });
   listen(ROOT + '/data/groups', function (s) { groups = s.val() || {}; renderGroupList(); });
-  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); });
+  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); renderCleanup(); });
   listen(ROOT + '/allowed', function (s) { allowed = s.val() || {}; renderAllowed(); });
   listen(ROOT + '/rsvp', function (s) { rsvps = s.val() || {}; renderCards(); });
 }
@@ -971,6 +996,66 @@ function copyCard(id) {
   });
 }
 
+/* ---------- 자료 정리: 중복 등록 의심 · 메모 없는 동명이인 ---------- */
+function nmKey(s) { return String(s || '').replace(/\s/g, ''); }
+// 한 사람 기록을 한 줄로 (어느 쪽을 지울지 고를 수 있게)
+function recSummary(g) {
+  var p = [];
+  if (g.invited) p.push('청첩장 ' + (invTypeLabel(g.invType) || '종류 미지정'));
+  p.push(!g.cardToken ? '카드 링크 없음' : (g.cardSentAt ? '카드 보냄' : '카드 안 보냄'));
+  if (rsvpOf(g)) p.push(rsvpText(rsvpOf(g)) + ' 회신');
+  if (g.visited) p.push('방문');
+  if (totalGift(g)) p.push('축의 ' + manwon(totalGift(g)));
+  if (g.phone) p.push(g.phone);
+  if (g.createdAt) p.push(new Date(g.createdAt).toLocaleDateString('ko-KR') + ' 등록');
+  return p.join(' · ');
+}
+function renderCleanup() {
+  var byGroup = {}, byNm = {};
+  guestArr().forEach(function (g) {
+    var k = nmKey(g.name);
+    (byGroup[g.groupId + '|' + k] = byGroup[g.groupId + '|' + k] || []).push(g);
+    (byNm[k] = byNm[k] || []).push(g);
+  });
+  var dups = Object.keys(byGroup).filter(function (k) { return byGroup[k].length > 1; }).map(function (k) { return byGroup[k]; });
+  var homos = Object.keys(byNm).map(function (k) { return byNm[k]; }).filter(function (list) {
+    var gs = {}; list.forEach(function (g) { gs[g.groupId] = 1; });
+    return Object.keys(gs).length > 1 && list.some(function (g) { return !String(g.memo || '').trim(); });
+  });
+  $('cleanCount').textContent = (dups.length + homos.length) + '건';
+  $('dupList').innerHTML = dups.length ? dups.map(function (list) {
+    return '<div class="cl-box"><div class="cl-name">' + esc(list[0].name) + ' <span class="muted">· ' + esc(groupName(list[0].groupId)) + ' · ' + list.length + '건</span></div>' +
+      list.map(function (g) {
+        return '<div class="cl-rec"><div class="cl-info">' + esc(recSummary(g)) + (g.memo ? '<br><span class="muted">메모: ' + esc(g.memo) + '</span>' : '') + '</div>' +
+          '<button class="b ghost del" onclick="removeDup(\'' + g.id + '\')">이 기록 삭제</button></div>';
+      }).join('') + '</div>';
+  }).join('') : '<div class="muted cl-none">중복 등록 의심이 없습니다.</div>';
+  $('homoList').innerHTML = homos.length ? homos.map(function (list) {
+    return '<div class="cl-box"><div class="cl-name">' + esc(list[0].name) + ' <span class="muted">· ' + list.length + '명</span></div>' +
+      list.map(function (g) {
+        return '<div class="cl-rec"><div class="cl-info"><b>' + esc(groupName(g.groupId)) + '</b> · ' + esc(recSummary(g)) + '</div>' +
+          '<div class="add-row cl-memo"><input class="inp" id="memo_' + g.id + '" value="' + esc(g.memo || '') + '" placeholder="구분 메모 (예: 신랑 대학 동기)">' +
+          '<button class="b" onclick="saveMemo(\'' + g.id + '\')">저장</button></div></div>';
+      }).join('') + '</div>';
+  }).join('') : '<div class="muted cl-none">메모가 필요한 동명이인이 없습니다.</div>';
+}
+function saveMemo(id) {
+  var v = $('memo_' + id).value.trim();
+  _db.ref(ROOT + '/data/guests/' + id + '/memo').set(v).then(function () { toast('메모를 저장했습니다'); })
+    .catch(function (e) { notice('저장하지 못했습니다', e.message); });
+}
+// 중복 기록 삭제: 그 기록의 초대 카드 링크와 카드 회신도 함께 지움
+function removeDup(id) {
+  var g = guests[id]; if (!g) return;
+  ask('중복 기록 삭제', g.name + ' (' + groupName(g.groupId) + ')\n' + recSummary(g) + '\n\n이 기록을 지울까요? 남은 다른 기록은 그대로 둡니다.', '삭제', true).then(function (ok) {
+    if (!ok) return;
+    var up = {}; up['data/guests/' + id] = null;
+    if (g.cardToken) { up['cards/' + g.cardToken] = null; up['rsvp/' + g.cardToken] = null; }
+    _db.ref(ROOT).update(up).then(function () { toast('삭제했습니다'); })
+      .catch(function (e) { notice('삭제하지 못했습니다', e.message); });
+  });
+}
+
 function exportCsv() {
   // 카카오톡 등 앱 안 브라우저는 파일 내려받기를 지원하지 않음 → 외부 브라우저로 열도록 안내
   if (/KAKAOTALK/i.test(navigator.userAgent)) {
@@ -987,7 +1072,7 @@ function exportCsv() {
     var ga = groupName(a.groupId), gb = groupName(b.groupId);
     return ga.localeCompare(gb, 'ko') || byName(a, b);
   });
-  var lines = [['이름', '그룹', '청첩장', '청첩장 종류', '방문', '구분', '방문시각', '축의금(현장)', '계좌입금액', '입금계좌', '축의금 합계', '식권', '메모', '접수자', '참석 회신', '회신 인원', '회신 방법', '초대 카드', '카드 보낸 날'].join(',')];
+  var lines = [['이름', '그룹', '청첩장', '청첩장 종류', '방문', '구분', '방문시각', '축의금(현장)', '계좌입금액', '입금계좌', '축의금 합계', '식권', '메모', '접수자', '참석 회신', '회신 인원', '회신 방법', '초대 카드', '카드 보낸 날', '휴대폰', '답례 분류', '답례'].join(',')];
   function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   arr.forEach(function (g) {
     lines.push([
@@ -999,7 +1084,8 @@ function exportCsv() {
       rsvpOf(g) ? (rsvpOf(g).answer === 'yes' ? '참석' : '불참') : '', rsvpOf(g) && rsvpOf(g).answer === 'yes' ? rsvpOf(g).count : '',
       rsvpOf(g) ? (rsvpOf(g).self ? '초대 카드' : '직접 입력') : '',
       !g.cardToken ? '링크 없음' : (g.cardSentAt ? '보냄' : '안 보냄'),
-      g.cardSentAt ? new Date(g.cardSentAt).toLocaleDateString('ko-KR') : ''
+      g.cardSentAt ? new Date(g.cardSentAt).toLocaleDateString('ko-KR') : '',
+      g.phone || '', thankCatLabel(thankCat(g)), thankCat(g) ? (g.thankedAt ? '완료' : '남음') : ''
     ].map(cell).join(','));
   });
   var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

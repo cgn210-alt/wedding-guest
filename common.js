@@ -103,6 +103,74 @@ function revertPaperBoth(g, up, prefix) {
   }
   return up;
 }
+// 답례 분류 (예식 후 답례용). 축의금·방문 기록으로 자동으로 나눔
+//  cash 현장 축의(방문 + 현장 축의금, 계좌 없음) / bank 계좌로만(방문 없음) / both 방문 + 계좌 입금 / meal 식사만(방문, 축의 없음)
+var THANK_CATS = [
+  { id: 'cash', label: '현장 축의', desc: '식장에서 축의금을 내신 분' },
+  { id: 'bank', label: '계좌로만', desc: '식장에 오지 않고 계좌로 보내신 분' },
+  { id: 'both', label: '방문 + 계좌', desc: '식장에 오시고 계좌로도 보내신 분' },
+  { id: 'meal', label: '식사만', desc: '식장에 오셨으나 축의금 기록이 없는 분' }
+];
+var THANK_METHODS = ['문자', '전화', '선물', '직접 인사', '기타'];
+function thankCat(g) {
+  var c = cashGift(g), b = bankGift(g);
+  if (g.visited && b > 0) return 'both';
+  if (g.visited && c > 0) return 'cash';
+  if (g.visited) return 'meal';
+  if (b > 0) return 'bank';
+  return '';
+}
+function thankCatLabel(id) { for (var i = 0; i < THANK_CATS.length; i++) if (THANK_CATS[i].id === id) return THANK_CATS[i].label; return ''; }
+// 휴대폰 번호: 숫자만 남겨 010-1234-5678 꼴로
+function phoneFmt(s) {
+  var n = String(s || '').replace(/\D/g, '');
+  if (n.length === 11) return n.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+  if (n.length === 10) return n.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+  return n;
+}
+/* ---------- 답례 공용 (접수 화면 답례 탭, 관리자 페이지에서 함께 씀) ---------- */
+function thTargets() { return guestArr().filter(function (g) { return thankCat(g); }); }
+function thSortKey(g) {
+  var order = sortedGroups().map(function (x) { return x.id; }), i = order.indexOf(g.groupId);
+  return [i < 0 ? 999 : i, String(g.name)];
+}
+function thSort(a, b) {
+  var ka = thSortKey(a), kb = thSortKey(b);
+  return ka[0] - kb[0] || ka[1].localeCompare(kb[1], 'ko');
+}
+function giftBreak(g) {
+  var p = [];
+  if (cashGift(g)) p.push('현장 ' + manwon(cashGift(g)));
+  if (bankGift(g)) p.push(acctLabel(g.bankAcct) + ' ' + manwon(bankGift(g)));
+  return p.join(' · ');
+}
+// 답례용 엑셀(CSV): 분류 → 그룹 → 이름 순
+function exportThanksCsv() {
+  if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
+    notice('이 화면에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬이나 사파리에서 다시 눌러 주세요.');
+    return;
+  }
+  var catOrder = THANK_CATS.map(function (c) { return c.id; });
+  var arr = thTargets().sort(function (a, b) { return catOrder.indexOf(thankCat(a)) - catOrder.indexOf(thankCat(b)) || thSort(a, b); });
+  function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  var lines = [['분류', '이름', '그룹', '휴대폰', '메모', '식장 방문', '현장 축의금', '계좌 입금액', '받은 계좌', '축의금 합계', '식권', '참석 회신', '답례', '답례 방법', '답례 날짜', '답례 메모'].join(',')];
+  arr.forEach(function (g) {
+    var r = rsvpOf(g);
+    lines.push([
+      thankCatLabel(thankCat(g)), g.name, groupName(g.groupId), g.phone || '', g.memo || '', g.visited ? 'O' : '',
+      cashGift(g) || '', bankGift(g) || '', bankGift(g) ? acctFull(g.bankAcct) : '', totalGift(g) || '',
+      g.visited ? (Number(g.tickets) || 0) : '', r ? (r.answer === 'yes' ? '참석 ' + r.count + '명' : '불참') : '',
+      g.thankedAt ? '완료' : '남음', g.thankMethod || '', g.thankedAt ? new Date(g.thankedAt).toLocaleDateString('ko-KR') : '', g.thankMemo || ''
+    ].map(cell).join(','));
+  });
+  var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a'), d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = '답례명단_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+
 function byName(a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); }
 
 // 설정값 (DB 값이 없으면 기본값)

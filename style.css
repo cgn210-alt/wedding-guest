@@ -218,6 +218,34 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .scan-frame { position: absolute; inset: 14%; border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 2000px rgba(0,0,0,.25); }
 .scan-msg { margin-top: 12px; font-size: 14px; color: var(--sub); text-align: center; line-height: 1.5; min-height: 42px; }
 
+/* 답례 탭: 분류 카드(휴대폰은 '전체' 한 줄 + 2칸씩, 넓은 화면은 5칸), 상태 버튼 3칸 */
+.th-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.th-cats button:first-child { grid-column: 1 / -1; }
+@media (min-width: 640px) { .th-cats { grid-template-columns: repeat(5, minmax(0, 1fr)); } .th-cats button:first-child { grid-column: auto; } }
+.th-cats button { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 8px; text-align: left; min-width: 0; color: var(--text); }
+.th-cats button .t { display: block; font-size: 13px; font-weight: 700; color: var(--sub); }
+.th-cats button b { display: block; font-size: 18px; margin-top: 2px; }
+.th-cats button small { display: block; font-size: 12px; color: var(--sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-cats button small.pr { color: var(--accent-dark); margin-top: 2px; }
+.th-cats button.on { border-color: var(--accent); background: var(--accent-soft); }
+.th-state { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.th-state button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 4px; font-size: 13.5px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.th-state button b { color: var(--text); }
+.th-state button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.th-state button.on b { color: #fff; }
+.th-list .meta b { color: var(--text); }
+.th-list .meta a { color: var(--accent-dark); }
+.th-done, .th-todo { flex-shrink: 0; margin-left: auto; text-align: center; font-size: 13px; font-weight: 800; border-radius: 10px; padding: 7px 10px; white-space: nowrap; }
+.th-done { color: var(--ok); background: var(--ok-soft); }
+.th-done small { display: block; font-size: 11px; font-weight: 600; }
+.th-todo { color: #fff; background: var(--accent); }
+.badge.th-cash { background: #fde8ef; color: #a63f66; }
+.badge.th-bank { background: #e0f2fe; color: #0369a1; }
+.badge.th-both { background: #ede9fe; color: #5b21b6; }
+.badge.th-meal { background: var(--gray-soft); color: var(--sub); }
+.th-methods { flex-wrap: wrap; }
+.th-methods button { flex: 1 1 30%; }
+
 /* 설정 탭 */
 .me { display: flex; align-items: center; gap: 12px; }
 .me .av { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex-shrink: 0; }
