@@ -129,13 +129,16 @@
   #cardList .acts .b.del { color: #b91c1c; }
   #cardList .acts .b:hover { background: var(--gray-soft); }
   #cardList .acts .b.kakao:hover { background: #f5dc00; }
+  /* 이미 보낸 분: 노란색 대신 옅은 회색 (다시 보낼 때만 누름) */
+  #cardList .acts .b.kakao-sent { background: #f1f1f4; border-color: #e4e4ea; color: #8a8a96; font-weight: 600; }
+  #cardList .acts .b.kakao-sent:hover { background: #e9e9ee; }
   #cardList .acts .b.del:hover { background: #fef2f2; }
   #cardList li.wrap .acts { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; padding-left: 30px; }
   @media (min-width: 600px) {
     #cardList li.wrap { flex-wrap: nowrap; }
     #cardList li.wrap .acts { display: flex; width: auto; padding-left: 0; }
     #cardList li.wrap .acts .b { min-width: 52px; }
-    #cardList li.wrap .acts .b.kakao { min-width: 88px; }
+    #cardList li.wrap .acts .b.kakao, #cardList li.wrap .acts .b.kakao-sent { min-width: 88px; }
   }
   @media (max-width: 380px) { .selbar { flex-wrap: wrap; } }
   /* 초대 확인 카드: 거르기 단추·여러 명 선택 */
@@ -706,7 +709,10 @@ function renderCards() {
   Object.keys(_cardSel).forEach(function (id) { if (!guests[id]) delete _cardSel[id]; });   // 지워진 분은 선택에서 뺌
   $('cardList').innerHTML = arr.length ? arr.map(function (g) {
     var acts = g.cardToken
-      ? '<button class="b kakao" onclick="sendOne(\'' + g.id + '\')">카톡 보내기</button>' +
+      ? (g.cardSentAt
+          // 이미 보낸 분: 회색 '보냄' 단추. 누르면 다시 보낼지 한 번 묻고 보냄
+          ? '<button class="b kakao-sent" onclick="resendOne(\'' + g.id + '\')" title="이미 보낸 분입니다. 누르면 다시 보낼 수 있습니다">보냄 ✓</button>'
+          : '<button class="b kakao" onclick="sendOne(\'' + g.id + '\')">카톡 보내기</button>') +
         '<button class="b ghost" onclick="copyCard(\'' + g.id + '\')">복사</button>' +
         '<button class="b ghost" onclick="window.open(cardUrl(\'' + g.cardToken + '\'))">보기</button>' +
         '<button class="b ghost del" onclick="revokeCard(\'' + g.id + '\')">해제</button>'
@@ -790,6 +796,13 @@ function waitForReturn() {
 }
 // 카톡 보내기: 실제로 보냈는지는 카카오톡이 알려 주지 않으므로, 돌아온 뒤 한 번 물어서 '보냈습니다'일 때만 보냄으로 표시
 // 결과: true(보냄 표시함) / false
+function resendOne(id) {
+  var g = guests[id]; if (!g) return;
+  var d = g.cardSentAt ? new Date(g.cardSentAt) : null;
+  ask('이미 보낸 분입니다', g.name + ' 님께는 ' + (d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일에 ' : '') + '카드를 보냈습니다.\n한 번 더 보낼까요?', '다시 보내기').then(function (ok) {
+    if (ok) sendOne(id);
+  });
+}
 function sendOne(id) {
   var g = guests[id]; if (!g || !g.cardToken) return Promise.resolve(false);
   return shareCard(id).then(function (how) {
