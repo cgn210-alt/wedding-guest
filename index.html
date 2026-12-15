@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
 <link rel="stylesheet" href="style.css?v=15">
+<script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
 
@@ -346,6 +347,7 @@ initApp({ onStart: startApp });
 
 function startApp() {
   _loaded = { groups: false, guests: false };
+  listen(ROOT + '/data/meta/updatedAt', function (s) { if (s.val()) cgnUpdated(s.val()); });
   $('meInfo').textContent = _me.email;
   $('meRole').textContent = _isMaster ? '마스터' : '접수 담당자';
   $('meAv').textContent = String(_me.email || '?').charAt(0).toUpperCase();

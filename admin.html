@@ -215,6 +215,7 @@
   .foot { text-align: center; margin-top: 8px; }
   .foot .meinfo { font-size: 12.5px; color: var(--sub); margin-bottom: 10px; }
 </style>
+<script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body data-title-suffix=" 관리자" data-fab-idle>
 
@@ -396,6 +397,24 @@ var _settingsLoaded = false;
 var _quick = [];        // 편집 중인 빠른 버튼 금액
 var _editGroup = null;  // 이름 변경 중인 그룹 id
 
+// 하단 '최종 수정': 마스터가 직접 저장하면 data/meta/updatedAt 에 시각을 남긴다.
+// 화면을 열 때 저절로 도는 정리 저장은 빼려고, 버튼을 누른 직후의 저장만 센다.
+(function () {
+  var P = firebase.database.Reference.prototype, o = {};
+  ['set', 'update', 'remove'].forEach(function (m) {
+    o[m] = P[m];
+    P[m] = function () {
+      var path = decodeURIComponent(this.toString().replace(/^https?:\/\/[^\/]+\/?/, ''));
+      var byUser = !navigator.userActivation || navigator.userActivation.isActive;
+      var res = o[m].apply(this, arguments);
+      if (byUser && /^wedding(\/|$)/.test(path) && !/^wedding\/data\/meta\/updatedAt/.test(path)) {
+        res.then(function () { var t = Date.now(); o.set.call(_db.ref(ROOT + '/data/meta/updatedAt'), t).catch(function () {}); cgnUpdated(t); }, function () {});
+      }
+      return res;
+    };
+  });
+})();
+
 initApp({ masterOnly: true, onStart: startAdmin });
 
 function startAdmin() {
@@ -411,6 +430,7 @@ function startAdmin() {
   listen(ROOT + '/data/groups', function (s) { groups = s.val() || {}; renderGroupList(); });
   listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); renderCleanup(); });
   listen(ROOT + '/allowed', function (s) { allowed = s.val() || {}; renderAllowed(); });
+  listen(ROOT + '/data/meta/updatedAt', function (s) { if (s.val()) cgnUpdated(s.val()); });
   listen(ROOT + '/rsvp', function (s) { rsvps = s.val() || {}; renderCards(); });
 }
 
