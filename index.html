@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -76,7 +76,7 @@
 
   <!-- 명단 -->
   <div class="wrap hidden" id="tab-list">
-    <div class="card">
+    <div class="card admin-only">
       <h2>청첩장 받은 사람 등록</h2>
       <div class="field">
         <label>그룹</label>
@@ -116,7 +116,7 @@
       </div>
       <input id="fName" class="input" type="search" placeholder="이름 검색" oninput="renderList()" autocomplete="off">
       <div class="muted" id="listCount" style="margin:10px 0 2px"></div>
-      <div class="bulk-type" id="bulkTypeBar">
+      <div class="bulk-type admin-only" id="bulkTypeBar">
         <span>지금 목록의 <b id="bulkTypeCount">0</b>명을 (명단 외 방문자 제외)</span>
         <div class="row">
           <button type="button" class="btn sm" onclick="bulkSetType('paper')">종이</button>
@@ -240,25 +240,26 @@
 <div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <h3 id="mTitle"></h3>
-    <div class="field">
+    <div class="mWho hidden" id="mWho"></div>
+    <div class="field" id="mNameField">
       <label>이름</label>
       <input id="mName" class="input" autocomplete="off">
     </div>
-    <div class="field">
+    <div class="field" id="mGroupField">
       <label>그룹</label>
       <select id="mGroup" class="input" data-title="그룹 선택"></select>
     </div>
     <div class="checks">
-      <label><input type="checkbox" id="mInvited" onchange="syncInvFields()"> 청첩장 받음</label>
+      <label class="admin-only"><input type="checkbox" id="mInvited" onchange="syncInvFields()"> 청첩장 받음</label>
       <label><input type="checkbox" id="mVisited" onchange="syncVisitFields()"> 식장 방문</label>
     </div>
-    <div class="field" id="mInvFields">
+    <div class="field admin-only" id="mInvFields">
       <label>청첩장 종류</label>
       <div class="seg" id="mType">
         <button type="button" data-v="paper">종이</button><button type="button" data-v="mobile">모바일</button><button type="button" data-v="both">둘 다</button>
       </div>
     </div>
-    <div class="field">
+    <div class="field admin-only">
       <label>참석 회신 <small>카드로 받은 응답이 보이며, 전화 등으로 들은 내용을 직접 넣을 수도 있습니다</small></label>
       <div class="seg" id="mRsvp">
         <button type="button" data-v="yes">참석</button><button type="button" data-v="no">불참</button>
@@ -298,11 +299,11 @@
         <div class="quick" id="mBankQuick"></div>
       </div>
     </div>
-    <div class="field">
+    <div class="field admin-only">
       <label>메모 <small>동명이인 구분, 관계 등</small></label>
       <input id="mMemo" class="input" autocomplete="off">
     </div>
-    <div class="field">
+    <div class="field admin-only">
       <label>휴대폰 번호 <small>답례 연락용 · 비워 두어도 됩니다</small></label>
       <input id="mPhone" class="input" type="tel" inputmode="tel" autocomplete="off" placeholder="010-0000-0000">
     </div>
@@ -313,7 +314,7 @@
     </div>
     <div class="modal-actions sub" id="mExtra">
       <button class="btn danger" id="mCancelVisit" onclick="cancelVisit()">방문 취소</button>
-      <button class="btn danger" id="mDelete" onclick="deleteGuest()">삭제</button>
+      <button class="btn danger" id="mDelete" onclick="deleteGuest()" data-admin="1">삭제</button>
     </div>
   </div>
 </div>
@@ -356,7 +357,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=16"></script>
+<script src="common.js?v=17"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -385,7 +386,8 @@ function applyRole() {
   if (!changed) return;
   var fv = $('fStatus').value;
   $('fStatus').innerHTML = _fStatusAll;
-  if (!a) $('fStatus').querySelectorAll('option').forEach(function (o) { if (/^(bank|acct:)/.test(o.value)) o.remove(); });
+  // 접수 담당자: 계좌 입금·청첩장 종류·카드 관련 거르기는 뺌
+  if (!a) $('fStatus').querySelectorAll('option').forEach(function (o) { if (/^(bank|acct:|paper$|mobile$|notype$|rsvp-sent-none$)/.test(o.value)) o.remove(); });
   $('fStatus').value = $('fStatus').querySelector('option[value="' + fv + '"]') ? fv : '';
   if (!a && ['stats', 'thanks', 'set'].indexOf(_tab) >= 0) setTab('now', true);
   renderAll();
@@ -495,7 +497,7 @@ function calcTotals() {
 function renderTop() {
   var n = calcNow();
   $('topMini').innerHTML = '<span>방문 ' + n.visited + '명</span>' +
-    (_isAdmin ? '<span>축의금 ' + won(calcTotals().gift) + '</span>' : '') +
+    '<span>' + (_isAdmin ? '축의금 ' + won(calcTotals().gift) : '현장 축의금 ' + won(calcTotals().cash)) + '</span>' +
     '<span>식권 ' + n.tickets + '장</span>' +
     (_isAdmin ? '' : '<span>참석 회신 도착 ' + n.arrived + ' / ' + n.rsvpYes + '명</span>');
   // 접수 화면 위 큰 숫자 (모두에게 보임)
@@ -512,6 +514,9 @@ function renderNow() {
     '<div class="kpi wide"><div class="k">방문</div><div class="v">' + n.visited + '명</div><div class="s">청첩장 손님 ' + n.invVisited + '명 · 명단 외 ' + n.walk + '명</div></div>' +
     '<div class="kpi"><div class="k">식권 지급</div><div class="v">' + n.tickets + '장</div><div class="s">방문 1명당 평균 ' + (n.visited ? (n.tickets / n.visited).toFixed(1) : 0) + '장</div></div>' +
     '<div class="kpi"><div class="k">참석 회신 도착</div><div class="v">' + n.arrived + ' / ' + n.rsvpYes + '명</div><div class="s">아직 ' + (n.rsvpYes - n.arrived) + '명</div></div>';
+  // 현장에서 받은 축의금 합계 (봉투 정산 확인용, 계좌 입금 제외)
+  var t = calcTotals();
+  $('nowKpis').innerHTML += '<div class="kpi wide2"><div class="k">현장 축의금 합계 <small>계좌 입금 제외</small></div><div class="v">' + won(t.cash) + '</div><div class="s">' + t.cashCount + '건 · 봉투 정산 확인용</div></div>';
   $('nowPre').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>구분</th><th class="num">인원</th><th class="num">방문</th></tr></thead><tbody>' +
     '<tr><td>청첩장 명단</td><td class="num">' + n.invited + '명</td><td class="num">' + n.invVisited + '명</td></tr>' +
     '<tr><td>참석 회신 <small class="muted">오실 인원 ' + n.heads + '명</small></td><td class="num">' + n.rsvpYes + '명</td><td class="num">' + n.arrived + '명 <small class="muted">식권 ' + n.arrivedTickets + '장</small></td></tr>' +
@@ -526,7 +531,7 @@ function renderNow() {
     var r = rsvpOf(g);
     return '<li onclick="recvFromNow(\'' + g.id + '\')"><div class="av">' + esc(String(g.name).charAt(0)) + '</div>' +
       '<div class="body"><div class="nm">' + esc(g.name) + ' <span class="badge b-rsvp">' + r.count + '명</span></div>' +
-      '<div class="meta">' + esc(groupName(g.groupId)) + (g.memo ? ' · ' + esc(g.memo) : '') + '</div></div>' +
+      '<div class="meta">' + esc(groupName(g.groupId)) + '</div></div>' +
       '<span class="now-go">접수</span></li>';
   }).join('') : '<div class="empty">' + (n.wait.length ? '찾는 분이 없습니다.' : '참석 회신한 분이 모두 오셨습니다.') + '</div>';
   var rows = sortedGroups().map(function (gr) {
@@ -551,12 +556,12 @@ function guestLi(g) {
   if (bank) sub.push(acctLabel(g.bankAcct) + (g.visited ? ' ' + manwon(bank) : ''));
   var right = !_isAdmin ? (g.visited ? '<div class="amt tk">식권 ' + (Number(g.tickets) || 0) + '장</div>' : '')
     : (g.visited || bank) ? '<div class="amt">' + manwon(totalGift(g)) + '<small>' + esc(sub.join(' · ')) + '</small></div>' : '';
-  var inv = g.invited && invTypeLabel(g.invType) ? ' <span class="badge b-inv">' + invTypeLabel(g.invType) + '</span>' : '';
+  var inv = _isAdmin && g.invited && invTypeLabel(g.invType) ?' <span class="badge b-inv">' + invTypeLabel(g.invType) + '</span>' : '';
   var rv = !g.visited && rsvpOf(g);
   if (rv) inv += rv.answer === 'yes' ? ' <span class="badge b-rsvp">참석 회신 ' + rv.count + '명</span>' : ' <span class="badge b-rsvp-no">불참 회신</span>';
   return '<li onclick="openGuest(\'' + g.id + '\')"><div class="av ' + avCls + '">' + esc(String(g.name).charAt(0)) + '</div>' +
     '<div class="body"><div class="nm">' + esc(g.name) + ' ' + badge + inv + '</div>' +
-    '<div class="meta">' + esc(groupName(g.groupId)) + (g.memo ? ' · ' + esc(g.memo) : '') +
+    '<div class="meta">' + esc(groupName(g.groupId)) + (_isAdmin && g.memo ? ' · ' + esc(g.memo) : '') +
     (g.visited && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
 }
 
@@ -756,9 +761,17 @@ function bulkAdd() {
 }
 
 /* ---------- 입력 창 ---------- */
+// 접수 담당자 창: 이미 있는 분은 이름·그룹을 고치지 못하고 위에 글자로만 보여 줌 (새 방문자는 입력칸)
+function setStaffWho(g) {
+  var show = !_isAdmin && !!g;
+  $('mWho').classList.toggle('hidden', !show);
+  $('mNameField').classList.toggle('hidden', show);
+  $('mGroupField').classList.toggle('hidden', show);
+  if (show) $('mWho').innerHTML = '<b>' + esc(g.name) + '</b><span>' + esc(groupName(g.groupId)) + '</span>';
+}
 function openGuest(id) {
   var g = guests[id]; if (!g) return;
-  var fromRecv = _tab === 'recv';
+  var fromRecv = _tab === 'recv' || !_isAdmin;   // 접수 담당자는 어디서 눌러도 접수 창
   _edit = { id: id, from: fromRecv ? 'recv' : 'list' };
   $('mTitle').textContent = fromRecv && !g.visited ? '방문 접수' : '정보 수정';
   $('mName').value = g.name || '';
@@ -767,7 +780,10 @@ function openGuest(id) {
   segSet('mType', g.invType || '');
   var visited = !!g.visited || fromRecv;
   $('mVisited').checked = visited;
-  $('mGift').value = g.visited && g.gift ? Number(g.gift).toLocaleString('ko-KR') : '';
+  $('mGift').value = g.visited && g.gift && _isAdmin ? Number(g.gift).toLocaleString('ko-KR') : '';
+  // 접수 담당자: 이미 넣은 금액은 보이지 않고, 바꿀 때만 새로 입력 (비워 두면 그대로)
+  $('mGift').placeholder = !_isAdmin && g.visited && Number(g.gift) ? '입력되어 있음 · 바꿀 때만 새로 입력' : '0';
+  setStaffWho(g);
   segSet('mAcct', g.bankAcct || '');
   $('mBank').value = bankGift(g) ? bankGift(g).toLocaleString('ko-KR') : '';
   var rv = rsvpOf(g);
@@ -779,9 +795,14 @@ function openGuest(id) {
   $('mPhone').value = g.phone || '';
   $('mSave').textContent = fromRecv && !g.visited ? '접수 완료' : '저장';
   $('mCancelVisit').classList.toggle('hidden', !g.visited);
-  $('mDelete').classList.remove('hidden');
-  $('mExtra').classList.remove('hidden');
+  $('mDelete').classList.toggle('hidden', !_isAdmin);
+  $('mExtra').classList.toggle('hidden', !_isAdmin && !g.visited);
   var info = [];
+  if (!_isAdmin) {   // 접수 담당자: 접수 시각만 (누가 입력했는지, 회신 경로 등은 보이지 않음)
+    $('mInfo').textContent = g.visited && g.visitedAt ? '접수 ' + hm(g.visitedAt) : '';
+    openModal();
+    return;
+  }
   if (g.visited && g.visitedAt) info.push('접수 ' + new Date(g.visitedAt).toLocaleString('ko-KR') + (g.visitBy ? ' · ' + g.visitBy : ''));
   if (_isAdmin && bankGift(g) && g.bankAt) info.push('계좌 입금 기록 ' + new Date(g.bankAt).toLocaleString('ko-KR') + (g.bankBy ? ' · ' + g.bankBy : ''));
   if (rv) info.push('참석 회신 ' + rsvpText(rv) + ' · ' + (rv.self ? '초대 카드에서 직접' : '직접 입력' + (rv.by ? ' ' + rv.by : '')) + (rv.at ? ' · ' + new Date(rv.at).toLocaleString('ko-KR') : ''));
@@ -799,6 +820,8 @@ function openWalkIn() {
   segSet('mType', '');
   $('mVisited').checked = true;
   $('mGift').value = '';
+  $('mGift').placeholder = '0';
+  setStaffWho(null);
   setRsvpFields(null);
   _edit.rsvp0 = rsvpFieldKey();
   segSet('mAcct', '');
@@ -941,6 +964,8 @@ function saveModal() {
     data.rsvp = ra ? { answer: ra, count: ra === 'yes' ? rsvpCount() : 0, at: firebase.database.ServerValue.TIMESTAMP, by: _me.email } : null;
   }
   var prev = _edit.id ? guests[_edit.id] : null;
+  // 접수 담당자가 이미 접수된 분의 축의금 칸을 비워 두면 기존 금액을 그대로 둠
+  if (!_isAdmin && visited && prev && prev.visited && !parseGift()) data.gift = Number(prev.gift) || 0;
   // 청첩장 종류를 직접 바꿨으면, 카드 때문에 자동으로 바뀌었던 기록(되돌릴 값)은 지움
   if (prev && prev.invTypeBeforeCard && (prev.invType || '') !== (data.invType || '')) data.invTypeBeforeCard = null;
   // 회신을 '없음'으로 되돌렸으면 카드에서 받은 회신도 지움 (남아 있으면 집계에 계속 잡힘)
@@ -964,7 +989,7 @@ function saveModal() {
     var wasRecv = edit.from !== 'list';
     p.then(function () {
       closeModal();
-      toast((visited ? name + ' 접수 · ' + manwon(data.gift) + ' · 식권 ' + data.tickets + '장' : (bank ? name : '저장했습니다')) +
+      toast((visited ? name + ' 접수 · ' + (!_isAdmin && prev && prev.visited && !parseGift() ? '축의금 그대로' : manwon(data.gift)) + ' · 식권 ' + data.tickets + '장' : (bank ? name : '저장했습니다')) +
         (bank ? ' · ' + acctLabel(acct) + ' 입금 ' + manwon(bank) : ''));
       if (wasRecv) { $('recvSearch').value = ''; renderRecv(); $('recvSearch').focus(); }
     }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
@@ -985,8 +1010,8 @@ function cancelVisit() {
     });
     return;
   }
-  ask('방문 취소', g.name + ' 님의 방문 기록을 취소할까요?\n축의금 ' + manwon(g.gift) + ', 식권 ' + (g.tickets || 0) + '장' +
-    (bankGift(g) ? '\n계좌 입금 기록(' + acctLabel(g.bankAcct) + ' ' + manwon(bankGift(g)) + ')은 그대로 둡니다.' : ''), '방문 취소', true).then(function (ok) {
+  ask('방문 취소', g.name + ' 님의 방문 기록을 취소할까요?\n' + (_isAdmin ? '축의금 ' + manwon(g.gift) + ', ' : '축의금 기록과 ') + '식권 ' + (g.tickets || 0) + '장' + (_isAdmin ? '' : '이 함께 지워집니다.') +
+    (_isAdmin && bankGift(g) ? '\n계좌 입금 기록(' + acctLabel(g.bankAcct) + ' ' + manwon(bankGift(g)) + ')은 그대로 둡니다.' : ''), '방문 취소', true).then(function (ok) {
     if (!ok) return;
     _db.ref(ROOT + '/data/guests/' + id).update({
       visited: false, gift: 0, tickets: 0, visitedAt: null, visitBy: null,
