@@ -218,6 +218,36 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .scan-frame { position: absolute; inset: 14%; border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 2000px rgba(0,0,0,.25); }
 .scan-msg { margin-top: 12px; font-size: 14px; color: var(--sub); text-align: center; line-height: 1.5; min-height: 42px; }
 
+/* 권한별 보이기: 접수 담당자(body.staff)는 관리자 전용 숨김, 관리자는 담당자 전용 숨김 */
+body.staff .admin-only { display: none !important; }
+body:not(.staff) .staff-only { display: none !important; }
+
+/* 접수 화면: 위쪽 큰 숫자 3칸 */
+.recv-stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.recv-stat > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 8px; text-align: center; box-shadow: var(--shadow); min-width: 0; }
+.recv-stat span { display: block; font-size: 12.5px; font-weight: 700; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recv-stat b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: var(--accent-dark); line-height: 1.2; margin-top: 2px; }
+.recv-stat b small { font-size: 13px; font-weight: 700; color: var(--sub); }
+/* 접수 화면을 크게: 검색칸·결과 줄·단추 */
+.recv-main .search { font-size: 20px; padding: 17px 16px 17px 48px; border-radius: 15px; }
+.recv-main .search-box svg { width: 22px; height: 22px; }
+.recv-main .btn { min-height: 54px; font-size: 16.5px; border-radius: 14px; }
+#tab-recv .list li { padding: 15px 8px; }
+#tab-recv .list .nm { font-size: 17.5px; }
+#tab-recv .list .av { width: 42px; height: 42px; font-size: 17px; }
+.amt.tk { font-size: 14px; color: var(--accent-dark); }
+/* 접수 창: 숫자·단추를 크게 */
+.modal .gift-input { font-size: 24px; padding: 14px; }
+.modal .quick button { height: 46px; font-size: 15.5px; }
+.modal .stepper button { width: 58px; height: 54px; font-size: 26px; }
+.modal .stepper input { width: 72px; height: 54px; font-size: 22px; }
+.modal .modal-actions .btn.primary { min-height: 54px; font-size: 17px; }
+
+/* 접수 현황 탭 */
+.now-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+.now-kpis .kpi.wide .v { font-size: 34px; }
+.now-go { flex-shrink: 0; margin-left: auto; font-size: 13.5px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 10px; padding: 8px 12px; }
+
 /* 답례 탭: 분류 카드(휴대폰은 '전체' 한 줄 + 2칸씩, 넓은 화면은 5칸), 상태 버튼 3칸 */
 .th-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .th-cats button:first-child { grid-column: 1 / -1; }

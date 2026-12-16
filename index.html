@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -56,7 +56,9 @@
 
   <!-- 접수 -->
   <div class="wrap" id="tab-recv">
-    <div class="card">
+    <!-- 접수 현황 한 줄 (모두에게 보임, 금액 없음) -->
+    <div class="recv-stat" id="recvStat"></div>
+    <div class="card recv-main">
       <div class="search-box">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a918a" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input id="recvSearch" class="input search" type="search" placeholder="이름으로 찾기" autocomplete="off" oninput="renderRecv()">
@@ -64,7 +66,7 @@
       <ul class="list" id="recvResults" style="margin-top:8px"></ul>
       <button class="btn block primary" style="margin-top:10px" onclick="openScan()">QR로 초대 확인</button>
       <button class="btn block dashed" style="margin-top:8px" onclick="openWalkIn()">+ 명단에 없는 방문자 접수</button>
-      <button class="btn block dashed" style="margin-top:8px" onclick="openBankOnly()">+ 계좌로만 보내신 분 기록</button>
+      <button class="btn block dashed admin-only" style="margin-top:8px" onclick="openBankOnly()">+ 계좌로만 보내신 분 기록</button>
     </div>
     <div class="card">
       <h2>최근 접수 <span class="muted" id="recentCount"></span></h2>
@@ -168,6 +170,31 @@
     </div>
   </div>
 
+  <!-- 접수 현황 (접수 담당자용: 방문·식권·사전 등록만, 금액 없음) -->
+  <div class="wrap hidden" id="tab-now">
+    <div class="now-kpis" id="nowKpis"></div>
+    <div class="card">
+      <h2>사전 등록 현황 <span class="muted">청첩장 명단 · 참석 회신</span></h2>
+      <div class="now-pre" id="nowPre"></div>
+    </div>
+    <div class="card">
+      <h2>참석 회신했는데 아직 안 오신 분 <span class="muted" id="nowWaitCount"></span></h2>
+      <input id="nowWaitSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderNow()" autocomplete="off" style="margin-bottom:6px">
+      <ul class="list" id="nowWaitList"></ul>
+    </div>
+    <div class="card">
+      <h2>그룹별 방문 · 식권</h2>
+      <div class="tbl-wrap"><table class="tbl" id="nowGroupTable"></table></div>
+    </div>
+    <div class="card staff-only">
+      <div class="me">
+        <div class="av" id="meAv2"></div>
+        <div><div class="em" id="meInfo2"></div><div class="muted">접수 담당자</div></div>
+      </div>
+      <button class="btn block" style="margin-top:12px" onclick="firebase.auth().signOut()">로그아웃</button>
+    </div>
+  </div>
+
   <!-- 답례 -->
   <div class="wrap hidden" id="tab-thanks">
     <div class="card">
@@ -202,9 +229,10 @@
   <nav class="tabs">
     <button data-tab="recv" class="on" onclick="setTab('recv')">접수</button>
     <button data-tab="list" onclick="setTab('list')">명단</button>
-    <button data-tab="stats" onclick="setTab('stats')">통계</button>
-    <button data-tab="thanks" onclick="setTab('thanks')">답례</button>
-    <button data-tab="set" onclick="setTab('set')">설정</button>
+    <button data-tab="now" class="staff-only" onclick="setTab('now')">현황</button>
+    <button data-tab="stats" class="admin-only" onclick="setTab('stats')">통계</button>
+    <button data-tab="thanks" class="admin-only" onclick="setTab('thanks')">답례</button>
+    <button data-tab="set" class="admin-only" onclick="setTab('set')">설정</button>
   </nav>
 </div>
 
@@ -259,11 +287,11 @@
         </div>
       </div>
     </div>
-    <div class="field">
+    <div class="field admin-only">
       <label>계좌 입금 <small>통장으로 받은 축의금 · 식장에 오지 않은 분도 입력</small></label>
       <div class="seg acct-seg" id="mAcct"></div>
     </div>
-    <div id="mBankFields" class="visit-box hidden">
+    <div id="mBankFields" class="visit-box hidden admin-only">
       <div class="field">
         <label>입금액 <small>원</small></label>
         <input id="mBank" class="input gift-input" inputmode="numeric" autocomplete="off" placeholder="0" oninput="onBankInput()">
@@ -328,7 +356,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=15"></script>
+<script src="common.js?v=16"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -340,8 +368,28 @@ $('mAcct').innerHTML = ACCOUNTS.map(function (a) {
 $('fStatus').insertAdjacentHTML('beforeend', ACCOUNTS.map(function (a) {
   return '<option value="acct:' + a.id + '">계좌 입금 · ' + esc(acctLabel(a.id)) + '</option>';
 }).join(''));
+var _fStatusAll = $('fStatus').innerHTML;   // 관리자용 전체 상태 목록 (접수 담당자는 계좌 관련 항목을 뺌)
 document.querySelectorAll('select.input').forEach(prettySelect);
 history.replaceState({ tab: 'recv' }, '');
+
+/* ---------- 권한: 관리자(마스터 + 관리자 페이지에서 지정한 계정) / 접수 담당자 ----------
+   접수 담당자는 축의금을 입력만 하고 합계·통계·다른 분 금액·계좌 입금·답례·설정은 보지 않음 (화면에서 숨김)
+   지정 목록: settings/admins/{emailKey}: true (마스터만 저장, 허용된 계정은 읽기 가능) */
+var _isAdmin = false, _roleReady = false;
+function applyRole() {
+  var a = _isMaster || !!(settings && settings.admins && settings.admins[emailKey(_me.email)]);
+  var changed = !_roleReady || a !== _isAdmin;
+  _isAdmin = a; _roleReady = true;
+  document.body.classList.toggle('staff', !a);
+  $('meRole').textContent = _isMaster ? '마스터' : (a ? '관리자' : '접수 담당자');
+  if (!changed) return;
+  var fv = $('fStatus').value;
+  $('fStatus').innerHTML = _fStatusAll;
+  if (!a) $('fStatus').querySelectorAll('option').forEach(function (o) { if (/^(bank|acct:)/.test(o.value)) o.remove(); });
+  $('fStatus').value = $('fStatus').querySelector('option[value="' + fv + '"]') ? fv : '';
+  if (!a && ['stats', 'thanks', 'set'].indexOf(_tab) >= 0) setTab('now', true);
+  renderAll();
+}
 window.onPopTab = function (t) { setTab(t, true); };
 initApp({ onStart: startApp });
 
@@ -351,11 +399,17 @@ function startApp() {
   $('meInfo').textContent = _me.email;
   $('meRole').textContent = _isMaster ? '마스터' : '접수 담당자';
   $('meAv').textContent = String(_me.email || '?').charAt(0).toUpperCase();
+  $('meInfo2').textContent = _me.email;
+  $('meAv2').textContent = $('meAv').textContent;
   $('adminCard').classList.toggle('hidden', !_isMaster);
+  // 설정을 읽기 전에는 마스터만 관리자로 보고, 나머지는 접수 담당자 화면으로 시작
+  _roleReady = false; _isAdmin = _isMaster;
+  document.body.classList.toggle('staff', !_isAdmin);
   applyGroupOrderOnce();
   listen(ROOT + '/settings', function (s) {
     settings = s.val() || {};
     applyTitle();
+    applyRole();
   });
   listen(ROOT + '/data/groups', function (s) {
     groups = s.val() || {};
@@ -380,9 +434,10 @@ function startApp() {
 /* ---------- 탭 ---------- */
 // fromBack: 뒤로 가기로 돌아온 경우에는 방문 기록을 새로 쌓지 않음
 function setTab(t, fromBack) {
+  if (!_isAdmin && ['stats', 'thanks', 'set'].indexOf(t) >= 0) t = 'now';   // 접수 담당자는 통계·답례·설정 대신 현황
   if (!fromBack && t !== _tab) history.pushState({ tab: t }, '');
   _tab = t;
-  ['recv', 'list', 'stats', 'thanks', 'set'].forEach(function (k) { $('tab-' + k).classList.toggle('hidden', k !== t); });
+  ['recv', 'list', 'now', 'stats', 'thanks', 'set'].forEach(function (k) { $('tab-' + k).classList.toggle('hidden', k !== t); });
   document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
   window.scrollTo(0, 0);
   if (t === 'recv') setTimeout(function () { $('recvSearch').focus(); }, 50);
@@ -390,7 +445,24 @@ function setTab(t, fromBack) {
 
 function renderAll() {
   if (!_loaded.groups || !_loaded.guests) return;
-  renderTop(); renderRecv(); renderList(); renderStats(); renderThanks();
+  renderTop(); renderRecv(); renderList(); renderNow();
+  if (_isAdmin) { renderStats(); renderThanks(); }
+}
+
+// 방문·식권·참석 회신 집계 (금액 없음: 접수 담당자도 보는 숫자)
+function calcNow() {
+  var n = { visited: 0, invVisited: 0, walk: 0, tickets: 0, invited: 0, rsvpYes: 0, heads: 0, arrived: 0, arrivedTickets: 0, rsvpNo: 0, noReply: 0, noReplyVisited: 0, wait: [] };
+  guestArr().forEach(function (g) {
+    var r = rsvpOf(g);
+    if (g.invited) n.invited++;
+    if (g.visited) { n.visited++; n.tickets += Number(g.tickets) || 0; if (g.invited) n.invVisited++; else n.walk++; }
+    if (r && r.answer === 'yes') {
+      n.rsvpYes++; n.heads += Number(r.count) || 0;
+      if (g.visited) { n.arrived++; n.arrivedTickets += Number(g.tickets) || 0; } else n.wait.push(g);
+    } else if (r && r.answer === 'no') n.rsvpNo++;
+    else if (g.invited) { n.noReply++; if (g.visited) n.noReplyVisited++; }
+  });
+  return n;
 }
 
 function calcTotals() {
@@ -421,19 +493,64 @@ function calcTotals() {
 }
 
 function renderTop() {
-  var t = calcTotals();
-  $('topMini').innerHTML = '<span>방문 ' + t.visited + '명</span><span>축의금 ' + won(t.gift) + '</span><span>식권 ' + t.tickets + '장</span>';
+  var n = calcNow();
+  $('topMini').innerHTML = '<span>방문 ' + n.visited + '명</span>' +
+    (_isAdmin ? '<span>축의금 ' + won(calcTotals().gift) + '</span>' : '') +
+    '<span>식권 ' + n.tickets + '장</span>' +
+    (_isAdmin ? '' : '<span>참석 회신 도착 ' + n.arrived + ' / ' + n.rsvpYes + '명</span>');
+  // 접수 화면 위 큰 숫자 (모두에게 보임)
+  $('recvStat').innerHTML =
+    '<div><span>방문</span><b>' + n.visited + '<small>명</small></b></div>' +
+    '<div><span>식권 지급</span><b>' + n.tickets + '<small>장</small></b></div>' +
+    '<div><span>참석 회신 도착</span><b>' + n.arrived + '<small> / ' + n.rsvpYes + '명</small></b></div>';
 }
 
+/* ---------- 접수 현황 (접수 담당자용) ---------- */
+function renderNow() {
+  var n = calcNow();
+  $('nowKpis').innerHTML =
+    '<div class="kpi wide"><div class="k">방문</div><div class="v">' + n.visited + '명</div><div class="s">청첩장 손님 ' + n.invVisited + '명 · 명단 외 ' + n.walk + '명</div></div>' +
+    '<div class="kpi"><div class="k">식권 지급</div><div class="v">' + n.tickets + '장</div><div class="s">방문 1명당 평균 ' + (n.visited ? (n.tickets / n.visited).toFixed(1) : 0) + '장</div></div>' +
+    '<div class="kpi"><div class="k">참석 회신 도착</div><div class="v">' + n.arrived + ' / ' + n.rsvpYes + '명</div><div class="s">아직 ' + (n.rsvpYes - n.arrived) + '명</div></div>';
+  $('nowPre').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>구분</th><th class="num">인원</th><th class="num">방문</th></tr></thead><tbody>' +
+    '<tr><td>청첩장 명단</td><td class="num">' + n.invited + '명</td><td class="num">' + n.invVisited + '명</td></tr>' +
+    '<tr><td>참석 회신 <small class="muted">오실 인원 ' + n.heads + '명</small></td><td class="num">' + n.rsvpYes + '명</td><td class="num">' + n.arrived + '명 <small class="muted">식권 ' + n.arrivedTickets + '장</small></td></tr>' +
+    '<tr><td>불참 회신</td><td class="num">' + n.rsvpNo + '명</td><td class="num">-</td></tr>' +
+    '<tr><td>회신 없음 <small class="muted">청첩장 받은 분</small></td><td class="num">' + n.noReply + '명</td><td class="num">' + n.noReplyVisited + '명</td></tr>' +
+    '<tr><td>명단 외 방문</td><td class="num">-</td><td class="num">' + n.walk + '명</td></tr>' +
+    '</tbody></table></div>';
+  var q = $('nowWaitSearch').value.trim().replace(/\s/g, '');
+  var wait = n.wait.filter(function (g) { return !q || String(g.name).replace(/\s/g, '').indexOf(q) >= 0; }).sort(byName);
+  $('nowWaitCount').textContent = n.wait.length + '명';
+  $('nowWaitList').innerHTML = wait.length ? wait.map(function (g) {
+    var r = rsvpOf(g);
+    return '<li onclick="recvFromNow(\'' + g.id + '\')"><div class="av">' + esc(String(g.name).charAt(0)) + '</div>' +
+      '<div class="body"><div class="nm">' + esc(g.name) + ' <span class="badge b-rsvp">' + r.count + '명</span></div>' +
+      '<div class="meta">' + esc(groupName(g.groupId)) + (g.memo ? ' · ' + esc(g.memo) : '') + '</div></div>' +
+      '<span class="now-go">접수</span></li>';
+  }).join('') : '<div class="empty">' + (n.wait.length ? '찾는 분이 없습니다.' : '참석 회신한 분이 모두 오셨습니다.') + '</div>';
+  var rows = sortedGroups().map(function (gr) {
+    var list = guestArr().filter(function (g) { return g.groupId === gr.id; });
+    var v = list.filter(function (g) { return g.visited; });
+    return { name: gr.name, total: list.filter(function (g) { return g.invited; }).length, visited: v.length, tickets: v.reduce(function (s, g) { return s + (Number(g.tickets) || 0); }, 0) };
+  }).filter(function (r) { return r.total || r.visited; });
+  $('nowGroupTable').innerHTML = '<thead><tr><th>그룹</th><th class="num">명단</th><th class="num">방문</th><th class="num">식권</th></tr></thead><tbody>' +
+    rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="num">' + r.total + '</td><td class="num">' + r.visited + '</td><td class="num">' + r.tickets + '</td></tr>'; }).join('') +
+    '<tr class="sum"><td>합계</td><td class="num">' + n.invited + '</td><td class="num">' + n.visited + '</td><td class="num">' + n.tickets + '</td></tr></tbody>';
+}
+// 현황에서 이름을 누르면 접수 화면에서 그분 접수 창을 엶
+function recvFromNow(id) { setTab('recv'); setTimeout(function () { openGuest(id); }, 60); }
+
 function guestLi(g) {
-  var bank = bankGift(g);
+  var bank = _isAdmin ? bankGift(g) : 0;   // 접수 담당자에게는 계좌 입금·금액을 보이지 않음
   var badge = g.visited ? (g.invited ? '<span class="badge b-ok">방문</span>' : '<span class="badge b-walk">명단 외</span>')
                         : (bank ? '<span class="badge b-bank">계좌 입금</span>' : '<span class="badge b-wait">미방문</span>');
   var avCls = g.visited ? (g.invited ? 'ok' : 'walk') : '';
   var sub = [];
   if (g.visited) sub.push('식권 ' + (Number(g.tickets) || 0) + '장');
   if (bank) sub.push(acctLabel(g.bankAcct) + (g.visited ? ' ' + manwon(bank) : ''));
-  var right = (g.visited || bank) ? '<div class="amt">' + manwon(totalGift(g)) + '<small>' + esc(sub.join(' · ')) + '</small></div>' : '';
+  var right = !_isAdmin ? (g.visited ? '<div class="amt tk">식권 ' + (Number(g.tickets) || 0) + '장</div>' : '')
+    : (g.visited || bank) ? '<div class="amt">' + manwon(totalGift(g)) + '<small>' + esc(sub.join(' · ')) + '</small></div>' : '';
   var inv = g.invited && invTypeLabel(g.invType) ? ' <span class="badge b-inv">' + invTypeLabel(g.invType) + '</span>' : '';
   var rv = !g.visited && rsvpOf(g);
   if (rv) inv += rv.answer === 'yes' ? ' <span class="badge b-rsvp">참석 회신 ' + rv.count + '명</span>' : ' <span class="badge b-rsvp-no">불참 회신</span>';
@@ -666,7 +783,7 @@ function openGuest(id) {
   $('mExtra').classList.remove('hidden');
   var info = [];
   if (g.visited && g.visitedAt) info.push('접수 ' + new Date(g.visitedAt).toLocaleString('ko-KR') + (g.visitBy ? ' · ' + g.visitBy : ''));
-  if (bankGift(g) && g.bankAt) info.push('계좌 입금 기록 ' + new Date(g.bankAt).toLocaleString('ko-KR') + (g.bankBy ? ' · ' + g.bankBy : ''));
+  if (_isAdmin && bankGift(g) && g.bankAt) info.push('계좌 입금 기록 ' + new Date(g.bankAt).toLocaleString('ko-KR') + (g.bankBy ? ' · ' + g.bankBy : ''));
   if (rv) info.push('참석 회신 ' + rsvpText(rv) + ' · ' + (rv.self ? '초대 카드에서 직접' : '직접 입력' + (rv.by ? ' ' + rv.by : '')) + (rv.at ? ' · ' + new Date(rv.at).toLocaleString('ko-KR') : ''));
   $('mInfo').innerHTML = info.map(esc).join('<br>');
   openModal();
@@ -953,7 +1070,7 @@ function renderThanks() {
       (g.phone ? ' · <a href="tel:' + esc(g.phone) + '" onclick="event.stopPropagation()">' + esc(g.phone) + '</a>' : '') + '</div>' +
       '</div>' + right + '</li>';
   }).join('') : '<div class="empty">' + (_thState === 'todo' ? '답례가 남은 분이 없습니다.' : '해당하는 분이 없습니다.') + '</div>';
-  $('thCsvBtn').classList.toggle('hidden', !_isMaster);
+  $('thCsvBtn').classList.toggle('hidden', !_isAdmin);
 }
 // 답례 기록 창
 $('thMethod').innerHTML = THANK_METHODS.map(function (m) { return '<button type="button" data-v="' + m + '">' + m + '</button>'; }).join('');

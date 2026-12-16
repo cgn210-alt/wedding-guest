@@ -7,7 +7,7 @@
 <title>결혼식 하객 접수 관리자</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <style>
   /* 관리자 화면은 연보라·하늘빛 (접수 화면 분홍과 구분, 관리자 썸네일과 같은 톤) */
   :root {
@@ -172,6 +172,7 @@
   .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
   .sent-tag { color: var(--ok); font-weight: 700; }
   .noreply-tag { color: var(--accent); font-weight: 700; }
+  .role-adm { color: var(--accent); }
   /* 자료 정리 */
   .cl-head { font-size: 14px; font-weight: 800; margin-bottom: 8px; }
   .cl-head .muted { font-weight: 600; font-size: 12.5px; }
@@ -314,7 +315,7 @@
     <section class="sec">
       <div class="sec-hd">
         <h2>접수 담당자</h2>
-        <p>여기 등록된 구글 계정만 접수 화면을 열 수 있습니다.</p>
+        <p>여기 등록된 구글 계정만 접수 화면을 열 수 있습니다. 접수 담당자는 방문·식권·사전 등록 현황만 보고 축의금은 입력만 합니다. 축의금 합계·통계·답례까지 볼 가족은 [관리자로]를 눌러 지정하세요.</p>
       </div>
       <ul class="rows" id="allowedList" style="margin-top:12px"></ul>
       <div class="sec-ft">
@@ -390,7 +391,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=15"></script>
+<script src="common.js?v=16"></script>
 <script>
 var allowed = {};
 var _settingsLoaded = false;
@@ -424,6 +425,7 @@ function startAdmin() {
   listen(ROOT + '/settings', function (s) {
     settings = s.val() || {};
     applyTitle();
+    renderAllowed();
     // 처음 한 번만 입력칸 채움 (입력 중에 덮어쓰지 않도록)
     if (!_settingsLoaded) { fillSettings(); _settingsLoaded = true; }
   });
@@ -481,7 +483,8 @@ function saveSettings() {
   if (!_quick.length) { notice('금액이 없습니다', '축의금 빠른 버튼 금액을 하나 이상 넣어 주세요.'); return; }
   var t = parseInt($('sTickets').value, 10);
   if (isNaN(t) || t < 0) { notice('식권 매수 확인', '기본 식권 매수를 숫자로 입력해 주세요.'); return; }
-  _db.ref(ROOT + '/settings').set({ title: $('sTitle').value.trim(), quickAmounts: _quick, defaultTickets: t })
+  // update: 같은 위치의 관리자 지정(admins)은 그대로 둠
+  _db.ref(ROOT + '/settings').update({ title: $('sTitle').value.trim(), quickAmounts: _quick, defaultTickets: t })
     .then(function () { fillSettings(); toast('설정을 저장했습니다'); })
     .catch(function (e) { notice('저장 실패', e.message); });
 }
@@ -609,11 +612,25 @@ function renderAllowed() {
   function initial(s) { return esc(String(s || '?').charAt(0).toUpperCase()); }
   $('allowedList').innerHTML = '<li><div class="av m">' + initial(MASTER_EMAIL) + '</div><div class="main"><div class="nm">' + esc(MASTER_EMAIL) + '</div><div class="sb">마스터</div></div></li>' +
     ks.map(function (k) {
-      var a = allowed[k];
+      var a = allowed[k], adm = isAdminKey(k);
       return '<li><div class="av">' + initial(a.name || a.email) + '</div><div class="main"><div class="nm">' + esc(a.name || a.email) + '</div>' +
-        '<div class="sb">' + (a.name ? esc(a.email) : '') + '</div></div>' +
-        '<div class="acts"><button class="b ghost del" onclick="removeAllowed(\'' + k + '\')">해제</button></div></li>';
+        '<div class="sb">' + (a.name ? esc(a.email) + ' · ' : '') + (adm ? '<b class="role-adm">관리자</b> · 금액·통계·답례 보기' : '접수 담당자 · 금액·통계 안 보임') + '</div></div>' +
+        '<div class="acts"><button class="b ghost" onclick="toggleAdmin(\'' + k + '\')">' + (adm ? '관리자 해제' : '관리자로') + '</button>' +
+        '<button class="b ghost del" onclick="removeAllowed(\'' + k + '\')">해제</button></div></li>';
     }).join('');
+}
+// 관리자 지정: settings/admins/{emailKey} (접수 화면에서 축의금·통계·답례·계좌 입금을 볼 수 있음)
+function isAdminKey(k) { return !!(settings && settings.admins && settings.admins[k]); }
+function toggleAdmin(k) {
+  var a = allowed[k], on = !isAdminKey(k), who = a.name ? a.name + ' (' + a.email + ')' : a.email;
+  ask(on ? '관리자로 지정' : '관리자 해제', who + '\n' + (on
+    ? '이 계정은 접수 화면에서 축의금 합계·통계·답례·계좌 입금을 볼 수 있게 됩니다.\n(관리자 페이지는 마스터만 엽니다)'
+    : '이 계정은 접수 담당자로 돌아가 축의금 합계·통계·답례를 보지 않게 됩니다.'), on ? '지정' : '해제', !on).then(function (ok) {
+    if (!ok) return;
+    _db.ref(ROOT + '/settings/admins/' + k).set(on ? true : null)
+      .then(function () { toast(on ? '관리자로 지정했습니다' : '관리자를 해제했습니다'); })
+      .catch(function (e) { notice('저장 실패', e.message); });
+  });
 }
 function addAllowed() {
   var e = lc($('newAllowedEmail').value.trim());
