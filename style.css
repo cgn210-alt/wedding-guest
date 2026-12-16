@@ -248,6 +248,9 @@ body:not(.staff) .staff-only { display: none !important; }
 .now-kpis .kpi.wide .v { font-size: 34px; }
 .now-kpis .kpi.wide2 { grid-column: span 2; }
 .now-kpis .kpi .k small { font-weight: 600; font-size: 11.5px; }
+/* 접수 담당자 화면 미리보기 띠 (마스터·관리자) */
+.preview-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 7px 12px; background: #3f3a46; color: #fff; font-size: 13px; font-weight: 700; }
+.preview-bar button { border: 0; border-radius: 999px; padding: 5px 12px; background: #fff; color: #3f3a46; font-size: 12.5px; font-weight: 800; }
 /* 접수 담당자 접수 창: 이름·그룹을 글자로 */
 .mWho { margin: -4px 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); }
 .mWho b { display: block; font-size: 22px; font-weight: 800; color: var(--text); }
