@@ -173,6 +173,23 @@
   .sent-tag { color: var(--ok); font-weight: 700; }
   .noreply-tag { color: var(--accent); font-weight: 700; }
   .role-adm { color: var(--accent); }
+  /* 접수 담당자 등록: 이메일 확인 · 권한 고르기 */
+  .em-check { font-size: 12.5px; line-height: 1.5; margin: -2px 2px 8px; min-height: 0; }
+  .em-check:empty { display: none; }
+  .em-check.ok { color: #15803d; }
+  .em-check.warn { color: #b45309; }
+  .em-check.dup { color: var(--accent); }
+  .em-check.bad { color: #b91c1c; }
+  .role-label { font-size: 13px; font-weight: 800; margin: 2px 2px 6px; }
+  .role-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .role-pick button { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; color: var(--text); }
+  .role-pick button b { display: block; font-size: 14.5px; }
+  .role-pick button small { display: block; font-size: 11.5px; color: var(--sub); line-height: 1.45; margin-top: 3px; }
+  .role-pick button.on { border-color: var(--accent); background: var(--accent-soft, #f1eefc); }
+  .role-pick button.on b { color: var(--accent); }
+  .role-sw { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .role-sw button { border: 0; background: #fff; padding: 6px 9px; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .role-sw button.on { background: var(--accent); color: #fff; cursor: default; }
   /* 예식 당일 안내 */
   .g-sec { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; background: #fff; }
   .g-sec summary { cursor: pointer; list-style: none; padding: 13px 14px; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -355,15 +372,19 @@
     <section class="sec">
       <div class="sec-hd">
         <h2>접수 담당자</h2>
-        <p>여기 등록된 구글 계정만 접수 화면을 열 수 있습니다. 접수 담당자는 방문·식권·사전 등록 현황만 보고 축의금은 입력만 합니다. 축의금 합계·통계·답례까지 볼 가족은 [관리자로]를 눌러 지정하세요.</p>
+        <p>여기 등록된 구글 계정만 접수 화면을 열 수 있습니다. 등록할 때 권한을 고르고, 등록한 뒤에도 목록에서 바꿀 수 있습니다.</p>
       </div>
       <ul class="rows" id="allowedList" style="margin-top:12px"></ul>
       <div class="sec-ft">
-        <input id="newAllowedEmail" class="inp" type="email" placeholder="구글 이메일 (예: name@gmail.com)" style="margin-bottom:8px">
-        <div class="add-row">
-          <input id="newAllowedName" class="inp" placeholder="이름 (메모용)" onkeydown="if(event.key==='Enter')addAllowed()">
-          <button class="b pri" onclick="addAllowed()">허용</button>
+        <input id="newAllowedEmail" class="inp" type="email" placeholder="구글 이메일 (예: name@gmail.com)" style="margin-bottom:8px" oninput="checkNewEmail()" autocomplete="off">
+        <div class="em-check" id="newEmailCheck"></div>
+        <input id="newAllowedName" class="inp" placeholder="이름 (메모용)" style="margin-bottom:10px" autocomplete="off">
+        <div class="role-label">권한 설정</div>
+        <div class="role-pick" id="newRole">
+          <button type="button" data-v="staff" class="on"><b>접수 담당자</b><small>방문·식권·현장 축의금 합계·등록 현황만<br>축의금은 입력만, 명단 보기만</small></button>
+          <button type="button" data-v="admin"><b>관리자</b><small>축의금 전체·계좌 입금·통계·답례까지<br>(가족용, 관리자 페이지는 마스터만)</small></button>
         </div>
+        <button class="b pri full" style="margin-top:10px" onclick="addAllowed()">확인하고 승인</button>
       </div>
     </section>
 
@@ -702,7 +723,7 @@ function renderAllowed() {
       var a = allowed[k], adm = isAdminKey(k);
       return '<li><div class="av">' + initial(a.name || a.email) + '</div><div class="main"><div class="nm">' + esc(a.name || a.email) + '</div>' +
         '<div class="sb">' + (a.name ? esc(a.email) + ' · ' : '') + (adm ? '<b class="role-adm">관리자</b> · 금액·통계·답례 보기' : '접수 담당자 · 금액·통계 안 보임') + '</div></div>' +
-        '<div class="acts"><button class="b ghost" onclick="toggleAdmin(\'' + k + '\')">' + (adm ? '관리자 해제' : '관리자로') + '</button>' +
+        '<div class="acts"><div class="role-sw"><button class="' + (adm ? '' : 'on') + '" onclick="' + (adm ? 'toggleAdmin(\'' + k + '\')' : '') + '">접수 담당자</button><button class="' + (adm ? 'on' : '') + '" onclick="' + (adm ? '' : 'toggleAdmin(\'' + k + '\')') + '">관리자</button></div>' +
         '<button class="b ghost del" onclick="removeAllowed(\'' + k + '\')">해제</button></div></li>';
     }).join('');
 }
@@ -719,17 +740,52 @@ function toggleAdmin(k) {
       .catch(function (e) { notice('저장 실패', e.message); });
   });
 }
-function addAllowed() {
+// 등록하려는 이메일 확인: 형식, 구글 계정 여부, 이미 등록된 계정인지
+function newEmailState() {
   var e = lc($('newAllowedEmail').value.trim());
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { notice('이메일 확인', '구글 이메일 주소를 정확히 입력해 주세요.'); return; }
-  if (/[#$\[\]\/]/.test(e)) { notice('이메일 확인', '사용할 수 없는 문자가 들어 있습니다.'); return; }
-  _db.ref(ROOT + '/allowed/' + emailKey(e)).set({ email: e, name: $('newAllowedName').value.trim(), at: firebase.database.ServerValue.TIMESTAMP })
-    .then(function () { $('newAllowedEmail').value = ''; $('newAllowedName').value = ''; toast('허용했습니다'); })
-    .catch(function (err) { notice('저장 실패', err.message); });
+  if (!e) return { e: e, level: '', msg: '' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || /[#$\[\]\/]/.test(e)) return { e: e, level: 'bad', msg: '이메일 형식이 맞지 않습니다.' };
+  if (e === lc(MASTER_EMAIL)) return { e: e, level: 'bad', msg: '마스터 계정입니다. 따로 등록할 필요가 없습니다.' };
+  var k = emailKey(e);
+  if (allowed[k]) return { e: e, k: k, level: 'dup', msg: '이미 등록된 계정입니다 · 지금 권한: ' + (isAdminKey(k) ? '관리자' : '접수 담당자') + ' (승인하면 이름과 권한을 새로 고릅니다)' };
+  if (/@(gmail|googlemail)\.com$/.test(e)) return { e: e, k: k, level: 'ok', msg: '구글(gmail) 계정입니다.' };
+  return { e: e, k: k, level: 'warn', msg: 'gmail이 아닙니다. 회사·학교 메일도 구글 계정으로 쓰는 곳이면 로그인됩니다. 그분이 실제로 구글 로그인에 쓰는 주소인지 확인해 주세요.' };
 }
-function removeAllowed(k) {
+function checkNewEmail() {
+  var s = newEmailState(), el = $('newEmailCheck');
+  el.className = 'em-check' + (s.level ? ' ' + s.level : '');
+  el.textContent = s.msg;
+}
+$('newRole').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  $('newRole').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+});
+function newRoleValue() { var b = $('newRole').querySelector('.on'); return b ? b.getAttribute('data-v') : 'staff'; }
+function roleText(admin) {
+  return admin ? '관리자 · 축의금 전체, 계좌 입금, 통계, 답례까지 봅니다.' : '접수 담당자 · 방문, 식권, 현장 축의금 합계, 등록 현황만 봅니다. 축의금은 입력만 합니다.';
+}
+function addAllowed() {
+  var s = newEmailState();
+  if (!s.e) { notice('이메일 확인', '등록할 구글 이메일 주소를 입력해 주세요.'); return; }
+  if (s.level === 'bad') { notice('이메일 확인', s.msg); return; }
+  var name = $('newAllowedName').value.trim(), admin = newRoleValue() === 'admin';
+  ask('이 계정을 승인할까요?', (name ? name + '\n' : '') + s.e + '\n\n권한: ' + roleText(admin) + (s.level === 'warn' || s.level === 'dup' ? '\n\n※ ' + s.msg : ''), '승인').then(function (ok) {
+    if (!ok) return;
+    var up = {};
+    up['allowed/' + s.k] = { email: s.e, name: name, at: firebase.database.ServerValue.TIMESTAMP };
+    up['settings/admins/' + s.k] = admin ? true : null;
+    _db.ref(ROOT).update(up)
+      .then(function () {
+        $('newAllowedEmail').value = ''; $('newAllowedName').value = ''; checkNewEmail();
+        $('newRole').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-v') === 'staff'); });
+        toast((name || s.e) + ' · ' + (admin ? '관리자' : '접수 담당자') + '로 승인했습니다');
+      })
+      .catch(function (err) { notice('저장 실패', err.message); });
+  });
+}function removeAllowed(k) {
   ask('접근 해제', (allowed[k].name ? allowed[k].name + ' (' + allowed[k].email + ')' : allowed[k].email) + '\n이 계정은 더 이상 접수 화면을 열 수 없습니다.', '해제', true).then(function (ok) {
-    if (ok) _db.ref(ROOT + '/allowed/' + k).remove().then(function () { toast('해제했습니다'); });
+    // 접근 해제 시 관리자 지정도 함께 지움
+    if (ok) { var up = {}; up['allowed/' + k] = null; up['settings/admins/' + k] = null; _db.ref(ROOT).update(up).then(function () { toast('해제했습니다'); }); }
   });
 }
 
