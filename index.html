@@ -70,6 +70,7 @@
       <ul class="list" id="recvResults" style="margin-top:8px"></ul>
       <button class="btn block dashed" style="margin-top:10px" onclick="openWalkIn()">+ 명단에 없는 방문자 접수</button>
       <button class="btn block dashed admin-only" style="margin-top:8px" onclick="openBankOnly()">+ 계좌로만 보내신 분 기록</button>
+      <button class="btn block dashed staff-only" style="margin-top:8px" onclick="openBankFind()">계좌로만 보내신 분 찾기</button>
       <button class="btn block dashed" style="margin-top:8px" onclick="openScan()">QR로 초대 확인</button>
     </div>
     <div class="card">
@@ -324,6 +325,19 @@
     <div class="modal-actions sub" id="mExtra">
       <button class="btn danger" id="mCancelVisit" onclick="cancelVisit()">방문 취소</button>
       <button class="btn danger" id="mDelete" onclick="deleteGuest()" data-admin="1">삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 계좌로만 보내신 분 찾기 (접수 담당자용 · 이름·그룹만, 금액·계좌 없음) -->
+<div id="bfBg" class="modal-bg hidden" onclick="if(event.target===this)closeBankFind()">
+  <div class="modal">
+    <h3>계좌로만 보내신 분 찾기</h3>
+    <div class="muted" id="bfInfo" style="margin:-8px 0 12px; line-height:1.6"></div>
+    <input id="bfSearch" class="input search" type="search" placeholder="이름으로 찾기" autocomplete="off" oninput="renderBankFind()">
+    <ul class="list" id="bfList" style="margin-top:10px; max-height:50vh; overflow:auto"></ul>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeBankFind()">닫기</button>
     </div>
   </div>
 </div>
@@ -885,6 +899,29 @@ function openBankOnly() {
   $('mTitle').textContent = '계좌 입금 기록 (식장 미방문)';
   // 계좌 고르는 칸이 바로 보이도록
   setTimeout(function () { $('mAcct').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
+}
+
+// 계좌로만 보내신 분 찾기: 식장에 오지 않고 계좌로만 보내신 분을 이름·그룹으로 확인 (금액·계좌는 보이지 않음, 보기 전용)
+function bankOnlyArr() {
+  return guestArr().filter(function (g) { return bankGift(g) > 0 && !g.visited; })
+    .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
+}
+function openBankFind() {
+  $('bfSearch').value = ''; renderBankFind();
+  $('bfBg').classList.remove('hidden');
+  openLayer('bankfind', function () { $('bfBg').classList.add('hidden'); });
+  setTimeout(function () { $('bfSearch').focus(); }, 60);
+}
+function closeBankFind() { if (!closeLayer('bankfind')) $('bfBg').classList.add('hidden'); }
+function renderBankFind() {
+  var all = bankOnlyArr(), q = $('bfSearch').value.replace(/\s/g, '');
+  var arr = q ? all.filter(function (g) { return String(g.name).replace(/\s/g, '').indexOf(q) >= 0; }) : all;
+  $('bfInfo').textContent = '모두 ' + all.length + '명' + (q ? ' · 찾은 분 ' + arr.length + '명' : '') + ' · 식장에 오지 않고 계좌로만 보내신 분입니다.';
+  $('bfList').innerHTML = arr.length ? arr.map(function (g) {
+    return '<li style="cursor:default"><div class="av">' + esc(String(g.name).charAt(0)) + '</div>' +
+      '<div class="body"><div class="nm">' + esc(g.name) + ' <span class="badge b-bank">계좌로 보내심</span></div>' +
+      '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') + '</div></div></li>';
+  }).join('') : '<li class="empty-li"><div class="empty" style="width:100%">' + (q ? '찾는 이름이 없습니다. 계좌로만 보내신 기록이 없는 분입니다.' : '아직 계좌로만 보내신 분 기록이 없습니다.') + '</div></li>';
 }
 
 function openModal() {
