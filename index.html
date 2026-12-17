@@ -334,8 +334,8 @@
   <div class="modal">
     <h3>계좌로만 보내신 분 찾기</h3>
     <div class="muted" id="bfInfo" style="margin:-8px 0 12px; line-height:1.6"></div>
-    <input id="bfSearch" class="input search" type="search" placeholder="이름으로 찾기" autocomplete="off" oninput="renderBankFind()">
-    <ul class="list" id="bfList" style="margin-top:10px; max-height:50vh; overflow:auto"></ul>
+    <input id="bfSearch" class="input" type="search" placeholder="이름으로 찾기" autocomplete="off" oninput="renderBankFind()">
+    <ul class="list" id="bfList" style="margin-top:10px; max-height:50vh; overflow-y:auto; overflow-x:hidden"></ul>
     <div class="modal-actions">
       <button class="btn" onclick="closeBankFind()">닫기</button>
     </div>
