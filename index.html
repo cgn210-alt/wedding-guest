@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -138,6 +138,12 @@
   <div class="wrap hidden" id="tab-stats">
     <div class="kpis" id="kpis"></div>
     <div class="card">
+      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 계좌로만</span></h2>
+      <div class="sl-tabs" id="stSlTabs"></div>
+      <div class="muted" id="stSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
+      <input id="stSlSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderSorted('st')" autocomplete="off" style="margin-bottom:6px">
+      <ul class="list" id="stSlList"></ul>
+    </div>    <div class="card">
       <h2>참석 회신 <span class="muted">초대 카드 응답 + 직접 입력</span></h2>
       <div class="tbl-wrap"><table class="tbl" id="rsvpTable"></table></div>
       <div class="rsvp-note" id="rsvpNote"></div>
@@ -179,6 +185,12 @@
   <div class="wrap hidden" id="tab-now">
     <div class="now-kpis" id="nowKpis"></div>
     <div class="card">
+      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 계좌로만</span></h2>
+      <div class="sl-tabs" id="nowSlTabs"></div>
+      <div class="muted" id="nowSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
+      <input id="nowSlSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderSorted('now')" autocomplete="off" style="margin-bottom:6px">
+      <ul class="list" id="nowSlList"></ul>
+    </div>    <div class="card">
       <h2>사전 등록 현황 <span class="muted">청첩장 명단 · 참석 회신</span></h2>
       <div class="now-pre" id="nowPre"></div>
     </div>
@@ -380,7 +392,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=19"></script>
+<script src="common.js?v=20"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -585,7 +597,49 @@ function renderNow() {
   $('nowGroupTable').innerHTML = '<thead><tr><th>그룹</th><th class="num">명단</th><th class="num">방문</th><th class="num">식권</th></tr></thead><tbody>' +
     rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="num">' + r.total + '</td><td class="num">' + r.visited + '</td><td class="num">' + r.tickets + '</td></tr>'; }).join('') +
     '<tr class="sum"><td>합계</td><td class="num">' + n.invited + '</td><td class="num">' + n.visited + '</td><td class="num">' + n.tickets + '</td></tr></tbody>';
+  renderSorted('now');
 }
+// 분류별 명단: 방문 접수 / 식권 받은 분 / 계좌로만 보내신 분 (현황 'now' · 통계 'st' 두 곳)
+// 접수 담당자에게는 금액·계좌를 보이지 않고, 계좌로만 목록은 이름·그룹만 (눌러도 열리지 않음)
+var _slKind = { now: 'visit', st: 'visit' };
+function slSet(k, kind) { _slKind[k] = kind; renderSorted(k); }
+function renderSorted(k) {
+  if (!$(k + 'SlList')) return;
+  var all = guestArr();
+  var visit = all.filter(function (g) { return g.visited; });
+  var tk = visit.filter(function (g) { return (Number(g.tickets) || 0) > 0; });
+  var bank = all.filter(function (g) { return bankGift(g) > 0 && !g.visited; });
+  var sets = { visit: visit, ticket: tk, bank: bank };
+  var labels = { visit: '방문 접수', ticket: '식권 받은 분', bank: '계좌로만' };
+  var kind = _slKind[k] || 'visit';
+  $(k + 'SlTabs').innerHTML = ['visit', 'ticket', 'bank'].map(function (x) {
+    return '<button class="' + (x === kind ? 'on' : '') + '" onclick="slSet(\'' + k + '\',\'' + x + '\')">' + labels[x] + ' <b>' + sets[x].length + '</b></button>';
+  }).join('');
+  var sumT = function (a) { return a.reduce(function (s, g) { return s + (Number(g.tickets) || 0); }, 0); };
+  var sum = kind === 'visit' ? '방문 ' + visit.length + '명 · 청첩장 손님 ' + visit.filter(function (g) { return g.invited; }).length + '명 · 명단 외 ' + visit.filter(function (g) { return !g.invited; }).length + '명' +
+      ' · 식권 없이 방문 ' + (visit.length - tk.length) + '명'
+    : kind === 'ticket' ? '식권 받은 분 ' + tk.length + '명 · 식권 합계 ' + sumT(tk) + '장'
+    : '식장에 오지 않고 계좌로만 보내신 분 ' + bank.length + '명' + (_isAdmin ? ' · 합계 ' + won(bank.reduce(function (s, g) { return s + bankGift(g); }, 0)) : '');
+  $(k + 'SlSum').textContent = sum;
+  var q = $(k + 'SlSearch').value.replace(/\s/g, '');
+  var arr = sets[kind].filter(function (g) { return !q || String(g.name).replace(/\s/g, '').indexOf(q) >= 0; }).sort(byName);
+  $(k + 'SlList').innerHTML = arr.length ? arr.map(function (g) {
+    var right = '', badge = '';
+    if (kind === 'bank') {
+      badge = ' <span class="badge b-bank">계좌로 보내심</span>';
+      if (_isAdmin) right = '<div class="amt">' + manwon(bankGift(g)) + '<small>' + esc(acctLabel(g.bankAcct)) + '</small></div>';
+    } else {
+      badge = g.invited ? '' : ' <span class="badge b-walk">명단 외</span>';
+      right = '<div class="amt tk">식권 ' + (Number(g.tickets) || 0) + '장' + (_isAdmin && totalGift(g) ? '<small>' + manwon(totalGift(g)) + '</small>' : '') + '</div>';
+    }
+    var click = (kind !== 'bank' || _isAdmin) ? ' onclick="openGuest(\'' + g.id + '\')"' : ' style="cursor:default"';
+    return '<li' + click + '><div class="av' + (kind === 'bank' ? '' : (g.invited ? ' ok' : ' walk')) + '">' + esc(String(g.name).charAt(0)) + '</div>' +
+      '<div class="body"><div class="nm">' + esc(g.name) + badge + '</div>' +
+      '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') +
+      (kind !== 'bank' && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
+  }).join('') : '<li class="empty-li"><div class="empty" style="width:100%">' + (q ? '찾는 분이 없습니다.' : '아직 해당하는 분이 없습니다.') + '</div></li>';
+}
+
 // 현황에서 이름을 누르면 접수 화면에서 그분 접수 창을 엶
 function recvFromNow(id) { setTab('recv'); setTimeout(function () { openGuest(id); }, 60); }
 
@@ -1223,6 +1277,7 @@ function sentAgo(ts) {
 function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 + '%' : '-'; }
 
 function renderStats() {
+  renderSorted('st');
   var t = calcTotals();
   $('kpis').innerHTML = [
     ['청첩장 배포', t.invited + '명', invBreakdown()],
