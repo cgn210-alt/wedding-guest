@@ -346,3 +346,31 @@ body:not(.staff) .staff-only { display: none !important; }
 .name-hits li:active { background: var(--accent-soft); }
 .name-hits .nh-head { cursor: default; background: var(--accent-soft); color: var(--accent-dark, var(--accent)); font-size: 12.5px; font-weight: 700; }
 .name-hits .nh-more { cursor: default; color: var(--sub); font-size: 12.5px; }
+/* 통계: 분류별 집계 · 검산 */
+.agg-check { margin-top: 12px; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.agg-check.ok { background: #e9f7ee; color: #15803d; }
+.agg-check.bad { background: #fdecec; color: #b91c1c; }
+/* 정산 */
+.settle-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.st-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 10px; box-shadow: var(--shadow); min-width: 0; }
+.st-box span { display: block; font-size: 12.5px; font-weight: 700; color: var(--sub); }
+.st-box span small { font-weight: 600; }
+.st-box b { display: block; font-size: 18px; font-weight: 800; margin-top: 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.st-box em { display: block; font-style: normal; font-size: 12px; color: var(--sub); margin-top: 2px; }
+.st-box.in b { color: #1d4ed8; }
+.st-box.out b { color: #b45309; }
+.st-box.plus { background: #e9f7ee; } .st-box.plus b { color: #15803d; }
+.st-box.minus { background: #fdecec; } .st-box.minus b { color: #b91c1c; }
+.tbl tr.sec-row td { background: var(--accent-soft); color: var(--accent-dark, var(--accent)); font-weight: 800; text-align: left; }
+.tbl tr.total td { font-size: 15px; }
+.ex-grp { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+.ex-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: #fbf8f6; }
+.ex-hd b { font-size: 14.5px; } .ex-hd span { font-size: 13px; font-weight: 700; color: var(--accent); }
+.ex-ul { list-style: none; margin: 0; padding: 0; }
+.ex-ul li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+.ex-ul li:active { background: var(--accent-soft); }
+.ex-main { flex: 1; min-width: 0; font-size: 14px; }
+.ex-main small { display: block; color: var(--sub); font-size: 12.5px; margin-top: 2px; }
+.ex-ul li b { font-size: 14.5px; flex-shrink: 0; }
+@media (max-width: 420px) { .settle-top { grid-template-columns: 1fr; } .st-box { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .st-box b { margin-top: 0; } }
+.tabs button { margin: 0 2px; }

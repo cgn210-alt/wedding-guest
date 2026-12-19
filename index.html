@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -139,6 +139,17 @@
   <div class="wrap hidden" id="tab-stats">
     <div class="kpis" id="kpis"></div>
     <div class="card">
+      <h2>분류별 집계 <span class="muted">인원 · 금액 · 총계</span></h2>
+      <div class="rl-head">축의 형태별</div>
+      <div class="rl-desc">한 분은 한 칸에만 들어갑니다 · 금액은 원</div>
+      <div class="tbl-wrap"><table class="tbl" id="aggKind"></table></div>
+      <div class="rl-head" style="margin-top:18px">받은 방법별</div>
+      <div class="rl-desc">현장 봉투 · 현금만 전달 · 계좌별 (한 분이 현장과 계좌로 함께 낸 경우 양쪽에 셈)</div>
+      <div class="tbl-wrap"><table class="tbl" id="aggWay"></table></div>
+      <div class="rl-head" style="margin-top:18px">방문 · 식사</div>
+      <div class="tbl-wrap"><table class="tbl" id="aggVisit"></table></div>
+      <div class="agg-check" id="aggCheck"></div>
+    </div>    <div class="card">
       <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 현금만 전달 · 계좌로만</span></h2>
       <div class="sl-tabs" id="stSlTabs"></div>
       <div class="muted" id="stSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
@@ -213,6 +224,26 @@
     </div>
   </div>
 
+  <!-- 정산 (마스터·관리자): 수입(축의금) · 지출(결혼식 비용) · 차액 -->
+  <div class="wrap hidden" id="tab-settle">
+    <div class="settle-top" id="stlTop"></div>
+    <div class="card">
+      <h2>수입 · 지출 내역</h2>
+      <div class="tbl-wrap"><table class="tbl" id="stlTable"></table></div>
+      <div class="agg-check" id="stlCheck"></div>
+    </div>
+    <div class="card">
+      <h2>결혼식 비용 <span class="muted" id="exCount"></span></h2>
+      <button class="btn block primary" onclick="openExpense()">+ 비용 추가</button>
+      <div id="exList" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>정산 자료 내려받기</h2>
+      <div class="muted" style="margin-bottom:10px">수입(축의금 받은 방법별), 지출 항목 전체, 분류별 합계, 차액을 CSV(엑셀)로 받습니다.</div>
+      <button class="btn block" onclick="exportSettleCsv()">정산 CSV 내려받기</button>
+    </div>
+  </div>
+
   <!-- 답례 -->
   <div class="wrap hidden" id="tab-thanks">
     <div class="card">
@@ -254,6 +285,7 @@
     <button data-tab="list" onclick="setTab('list')">명단</button>
     <button data-tab="now" class="staff-only" onclick="setTab('now')">현황</button>
     <button data-tab="stats" class="admin-only" onclick="setTab('stats')">통계</button>
+    <button data-tab="settle" class="admin-only" onclick="setTab('settle')">정산</button>
     <button data-tab="thanks" class="admin-only" onclick="setTab('thanks')">답례</button>
     <button data-tab="set" class="admin-only" onclick="setTab('set')">설정</button>
   </nav>
@@ -370,6 +402,42 @@
   </div>
 </div>
 
+<!-- 결혼식 비용 입력 창 -->
+<div id="exBg" class="modal-bg hidden" onclick="if(event.target===this)closeExpense()">
+  <div class="modal">
+    <h3 id="exTitle">비용 추가</h3>
+    <div class="field">
+      <label>분류</label>
+      <select id="exCat" class="input" onchange="syncExCat()"></select>
+    </div>
+    <div class="field" id="exCatTextField">
+      <label>기타 분류 이름 <small>직접 입력 · 예: 폐백, 피로연, 신혼여행</small></label>
+      <input id="exCatText" class="input" autocomplete="off" list="exCatList">
+      <datalist id="exCatList"></datalist>
+    </div>
+    <div class="field">
+      <label>내용 <small>예: 아펠가모 대관료, 꽃장식 잔금</small></label>
+      <input id="exItem" class="input" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>금액 <small>원</small></label>
+      <input id="exAmount" class="input gift-input" inputmode="numeric" autocomplete="off" placeholder="0" oninput="onExAmount()">
+    </div>
+    <div class="field">
+      <label>메모 <small>선택 · 지불한 사람, 계약금/잔금, 날짜 등</small></label>
+      <input id="exMemo" class="input" autocomplete="off">
+    </div>
+    <div class="muted" id="exInfo" style="font-size:12.5px; margin-bottom:8px"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeExpense()">닫기</button>
+      <button class="btn primary" onclick="saveExpense()">저장</button>
+    </div>
+    <div class="modal-actions sub" id="exDelRow">
+      <button class="btn danger" onclick="deleteExpense()">이 비용 삭제</button>
+    </div>
+  </div>
+</div>
+
 <!-- 답례 기록 창 -->
 <div id="thBg" class="modal-bg hidden" onclick="if(event.target===this)closeThank()">
   <div class="modal">
@@ -408,7 +476,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=22"></script>
+<script src="common.js?v=23"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -445,7 +513,7 @@ function applyRole() {
   // 접수 담당자: 계좌 입금·청첩장 종류·카드 관련 거르기는 뺌
   if (!a) $('fStatus').querySelectorAll('option').forEach(function (o) { if (/^(bank|acct:|paper$|mobile$|notype$|rsvp-sent-none$)/.test(o.value)) o.remove(); });
   $('fStatus').value = $('fStatus').querySelector('option[value="' + fv + '"]') ? fv : '';
-  if (!a && ['stats', 'thanks', 'set'].indexOf(_tab) >= 0) setTab('now', true);
+  if (!a && ['stats', 'settle', 'thanks', 'set'].indexOf(_tab) >= 0) setTab('now', true);
   renderAll();
 }
 function setPreview(on) {
@@ -483,7 +551,8 @@ function startApp() {
     if (first && !Object.keys(groups).length) seedGroups();
     renderGroupSelects(); renderAll();
   });
-  listen(ROOT + '/data/guests', function (s) {
+  listen(ROOT + '/data/expenses', function (s) { expenses = s.val() || {}; if (_isAdmin && _loaded.guests) renderSettle(); });
+    listen(ROOT + '/data/guests', function (s) {
     guests = s.val() || {};
     _loaded.guests = true;
     syncPaperCardBoth();   // 종이 + 카드 보냄 → '둘 다'
@@ -499,10 +568,10 @@ function startApp() {
 /* ---------- 탭 ---------- */
 // fromBack: 뒤로 가기로 돌아온 경우에는 방문 기록을 새로 쌓지 않음
 function setTab(t, fromBack) {
-  if (!_isAdmin && ['stats', 'thanks', 'set'].indexOf(t) >= 0) t = 'now';   // 접수 담당자는 통계·답례·설정 대신 현황
+  if (!_isAdmin && ['stats', 'settle', 'thanks', 'set'].indexOf(t) >= 0) t = 'now';   // 접수 담당자는 통계·답례·설정 대신 현황
   if (!fromBack && t !== _tab) history.pushState({ tab: t }, '');
   _tab = t;
-  ['recv', 'list', 'now', 'stats', 'thanks', 'set'].forEach(function (k) { $('tab-' + k).classList.toggle('hidden', k !== t); });
+  ['recv', 'list', 'now', 'stats', 'settle', 'thanks', 'set'].forEach(function (k) { $('tab-' + k).classList.toggle('hidden', k !== t); });
   document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
   window.scrollTo(0, 0);
   if (t === 'recv') setTimeout(function () { $('recvSearch').focus(); }, 50);
@@ -519,7 +588,7 @@ function memoShown(g) {
 function renderAll() {
   if (!_loaded.groups || !_loaded.guests) return;
   renderTop(); renderRecv(); renderList(); renderNow();
-  if (_isAdmin) { renderStats(); renderThanks(); }
+  if (_isAdmin) { renderStats(); renderSettle(); renderThanks(); }
 }
 
 // 방문·식권·참석 회신 집계 (금액 없음: 접수 담당자도 보는 숫자)
@@ -660,6 +729,184 @@ function renderSorted(k) {
       '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') +
       (kind === 'sent' ? (g.sentVia ? ' · ' + esc(g.sentVia) : '') + (g.sentAt ? ' · ' + hm(g.sentAt) : '') : kind !== 'bank' && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
   }).join('') : '<li class="empty-li"><div class="empty" style="width:100%">' + (q ? '찾는 분이 없습니다.' : '아직 해당하는 분이 없습니다.') + '</div></li>';
+}
+
+/* ---------- 분류별 집계 (통계 탭) ---------- */
+function numW(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
+function renderAgg(t) {
+  var all = guestArr();
+  // 1) 축의 형태별: 답례 분류와 같은 기준 (한 분은 한 칸)
+  var kinds = [['cash', '현장 축의', '방문 · 현장 봉투'], ['both', '방문 + 계좌', '방문하고 계좌로도'], ['meal', '식사만', '방문 · 축의 기록 없음'],
+               ['sent', '현금만 전달', '미방문 · 식사 안 함'], ['bank', '계좌로만', '미방문 · 계좌 입금']];
+  var K = {}; kinds.forEach(function (k) { K[k[0]] = { n: 0, cash: 0, sent: 0, bank: 0 }; });
+  all.forEach(function (g) { var c = thankCat(g); if (!c || !K[c]) return; var r = K[c]; r.n++; r.cash += cashGift(g); r.sent += sentGift(g); r.bank += bankGift(g); });
+  var S = { n: 0, cash: 0, sent: 0, bank: 0 };
+  var h = '<tr><th>구분</th><th>인원</th><th>현장</th><th>현금 전달</th><th>계좌</th><th>합계</th><th>평균</th></tr>';
+  kinds.forEach(function (k) {
+    var r = K[k[0]], sum = r.cash + r.sent + r.bank;
+    S.n += r.n; S.cash += r.cash; S.sent += r.sent; S.bank += r.bank;
+    h += '<tr><td>' + k[1] + '<small>' + k[2] + '</small></td><td>' + r.n + '</td><td>' + numW(r.cash) + '</td><td>' + numW(r.sent) + '</td><td>' + numW(r.bank) +
+      '</td><td><b>' + numW(sum) + '</b></td><td>' + (r.n && sum ? numW(Math.round(sum / r.n)) : '-') + '</td></tr>';
+  });
+  var Ssum = S.cash + S.sent + S.bank;
+  h += '<tr class="sum"><td>합계</td><td>' + S.n + '</td><td>' + numW(S.cash) + '</td><td>' + numW(S.sent) + '</td><td>' + numW(S.bank) + '</td><td>' + numW(Ssum) +
+    '</td><td>' + (S.n - K.meal.n ? numW(Math.round(Ssum / (S.n - K.meal.n))) : '-') + '</td></tr>';
+  $('aggKind').innerHTML = h;
+  // 2) 받은 방법별
+  var w = '<tr><th>받은 방법</th><th>건수</th><th>금액</th><th>비율</th></tr>', wn = 0, ws = 0;
+  function wRow(lb, sub, n, s) { wn += n; ws += s; w += '<tr><td>' + lb + (sub ? '<small>' + sub + '</small>' : '') + '</td><td>' + n + '</td><td>' + numW(s) + '</td><td>' + pct(s, t.gift) + '</td></tr>'; }
+  wRow('현장 봉투', '식장 방문 접수', t.cashCount, t.cash);
+  wRow('현금만 전달', '미방문 · 식사 안 함', t.sentCount, t.sent);
+  var acctIds = ACCOUNTS.map(function (a) { return a.id; });
+  Object.keys(t.acct).forEach(function (id) { if (acctIds.indexOf(id) < 0) acctIds.push(id); });
+  acctIds.forEach(function (id) { var r = t.acct[id] || { n: 0, sum: 0 }, a = acctById(id); wRow('계좌 · ' + esc(acctLabel(id)), a ? '…' + esc(a.tail) : '', r.n, r.sum); });
+  w += '<tr class="sum"><td>합계</td><td>' + wn + '</td><td>' + numW(ws) + '</td><td>' + (ws ? '100%' : '-') + '</td></tr>';
+  $('aggWay').innerHTML = w;
+  // 3) 방문 · 식사
+  var visit = all.filter(function (g) { return g.visited; });
+  var tk = visit.filter(function (g) { return (Number(g.tickets) || 0) > 0; });
+  var noTk = visit.length - tk.length;
+  var v = '<tr><th>구분</th><th>인원</th><th>식권</th><th>축의금</th></tr>';
+  function vRow(lb, sub, arr, cls) {
+    var tks = arr.reduce(function (s, g) { return s + (Number(g.tickets) || 0); }, 0), gs = arr.reduce(function (s, g) { return s + totalGift(g); }, 0);
+    v += '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + lb + (sub ? '<small>' + sub + '</small>' : '') + '</td><td>' + arr.length + '</td><td>' + tks + '</td><td>' + numW(gs) + '</td></tr>';
+  }
+  vRow('청첩장 손님 방문', '', visit.filter(function (g) { return g.invited; }));
+  vRow('명단 외 방문', '', visit.filter(function (g) { return !g.invited; }));
+  vRow('방문 합계', '식권 받은 분 ' + tk.length + '명 · 식권 없이 방문 ' + noTk + '명', visit, 'sum');
+  vRow('현금만 전달', '미방문 · 식사 안 함', all.filter(function (g) { return sentGift(g) > 0; }));
+  vRow('계좌로만', '미방문', all.filter(function (g) { return !g.visited && !sentGift(g) && bankGift(g) > 0; }));
+  vRow('청첩장 받고 오지 않은 분', '축의 기록 없음', all.filter(function (g) { return g.invited && !g.visited && !totalGift(g); }));
+  $('aggVisit').innerHTML = v;
+  // 검산: 세 가지 합계가 모두 같은지
+  var ok = Ssum === t.gift && ws === t.gift;
+  $('aggCheck').className = 'agg-check ' + (ok ? 'ok' : 'bad');
+  $('aggCheck').textContent = ok ? '검산 맞음 · 형태별 합계 = 방법별 합계 = 축의금 합계 ' + won(t.gift)
+    : '검산 다름 · 형태별 ' + won(Ssum) + ' / 방법별 ' + won(ws) + ' / 축의금 합계 ' + won(t.gift) + ' (분류되지 않은 기록이 있는지 확인해 주세요)';
+}
+
+/* ---------- 정산: 결혼식 비용(지출)과 수입(축의금) ---------- */
+// wedding/data/expenses/{id} = { cat, catText(기타일 때), item, amount, memo, createdAt, by, updatedAt, updatedBy }
+var expenses = {};
+var EX_CATS = ['예식장 대관', '식대', '스드메 (스튜디오·드레스·메이크업)', '한복·예복', '꽃·장식', '사진·영상', '청첩장·답례품', '사례비 (주례·축가·반주)', '교통·숙박', '기타'];
+var _exId = null;
+function exCatName(e) { return e.cat === '기타' ? (String(e.catText || '').trim() || '기타') : (e.cat || '기타'); }
+function exArr() { return Object.keys(expenses).map(function (id) { return Object.assign({ id: id }, expenses[id]); }); }
+function exGroups() {
+  // 분류 순서: 기본 분류 순 → 기타에서 직접 쓴 분류(가나다)
+  var m = {};
+  exArr().forEach(function (e) { var k = exCatName(e); (m[k] = m[k] || { name: k, items: [], sum: 0 }); m[k].items.push(e); m[k].sum += Number(e.amount) || 0; });
+  var keys = Object.keys(m).sort(function (a, b) {
+    var ia = EX_CATS.indexOf(a), ib = EX_CATS.indexOf(b);
+    return (ia < 0 ? 50 : ia) - (ib < 0 ? 50 : ib) || a.localeCompare(b, 'ko');
+  });
+  return keys.map(function (k) { m[k].items.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }); return m[k]; });
+}
+function renderSettle() {
+  if (!$('stlTop')) return;
+  var t = calcTotals(), groupsEx = exGroups();
+  var exSum = groupsEx.reduce(function (s, g) { return s + g.sum; }, 0), exN = exArr().length;
+  var diff = t.gift - exSum;
+  $('stlTop').innerHTML =
+    '<div class="st-box in"><span>수입 <small>축의금</small></span><b>' + won(t.gift) + '</b><em>' + t.giftCount + '명</em></div>' +
+    '<div class="st-box out"><span>지출 <small>결혼식 비용</small></span><b>' + won(exSum) + '</b><em>' + exN + '건</em></div>' +
+    '<div class="st-box ' + (diff >= 0 ? 'plus' : 'minus') + '"><span>' + (diff >= 0 ? '남는 금액' : '부족한 금액') + '</span><b>' + won(Math.abs(diff)) + '</b><em>수입 − 지출</em></div>';
+  var h = '<tr><th>구분</th><th>건수</th><th>금액</th><th>비율</th></tr>';
+  h += '<tr class="sec-row"><td colspan="4">수입 · 축의금</td></tr>';
+  var inN = 0, inS = 0;
+  function inRow(lb, n, s) { inN += n; inS += s; h += '<tr><td>' + lb + '</td><td>' + n + '</td><td>' + numW(s) + '</td><td>' + pct(s, t.gift) + '</td></tr>'; }
+  inRow('현장 봉투', t.cashCount, t.cash);
+  inRow('현금만 전달', t.sentCount, t.sent);
+  var acctIds = ACCOUNTS.map(function (a) { return a.id; });
+  Object.keys(t.acct).forEach(function (id) { if (acctIds.indexOf(id) < 0) acctIds.push(id); });
+  acctIds.forEach(function (id) { var r = t.acct[id] || { n: 0, sum: 0 }; inRow('계좌 · ' + esc(acctLabel(id)), r.n, r.sum); });
+  h += '<tr class="sum"><td>수입 합계</td><td>' + inN + '</td><td>' + numW(inS) + '</td><td>' + (inS ? '100%' : '-') + '</td></tr>';
+  h += '<tr class="sec-row"><td colspan="4">지출 · 결혼식 비용</td></tr>';
+  if (!groupsEx.length) h += '<tr><td colspan="4" class="muted" style="text-align:left;font-weight:500">아직 입력한 비용이 없습니다.</td></tr>';
+  groupsEx.forEach(function (g) { h += '<tr><td>' + esc(g.name) + '</td><td>' + g.items.length + '</td><td>' + numW(g.sum) + '</td><td>' + pct(g.sum, exSum) + '</td></tr>'; });
+  h += '<tr class="sum"><td>지출 합계</td><td>' + exN + '</td><td>' + numW(exSum) + '</td><td>' + (exSum ? '100%' : '-') + '</td></tr>';
+  h += '<tr class="sum total"><td>' + (diff >= 0 ? '남는 금액' : '부족한 금액') + '<small>수입 − 지출</small></td><td></td><td>' + (diff < 0 ? '−' : '') + numW(Math.abs(diff)) + '</td><td>' + (t.gift ? '지출 ' + pct(exSum, t.gift) : '-') + '</td></tr>';
+  $('stlTable').innerHTML = h;
+  var itemSum = exArr().reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+  var ok = inS === t.gift && itemSum === exSum;
+  $('stlCheck').className = 'agg-check ' + (ok ? 'ok' : 'bad');
+  $('stlCheck').textContent = ok ? '검산 맞음 · 수입 내역 합계 = 축의금 합계, 지출 항목 합계 = 분류별 합계' : '검산 다름 · 수입 ' + won(inS) + ' / 축의금 ' + won(t.gift) + ' · 지출 항목 ' + won(itemSum) + ' / 분류별 ' + won(exSum);
+  $('exCount').textContent = exN + '건 · ' + won(exSum);
+  $('exList').innerHTML = groupsEx.length ? groupsEx.map(function (g) {
+    return '<div class="ex-grp"><div class="ex-hd"><b>' + esc(g.name) + '</b><span>' + g.items.length + '건 · ' + won(g.sum) + '</span></div><ul class="ex-ul">' +
+      g.items.map(function (e) {
+        return '<li onclick="openExpense(\'' + e.id + '\')"><div class="ex-main"><div>' + esc(e.item || '(내용 없음)') + '</div>' +
+          (e.memo ? '<small>' + esc(e.memo) + '</small>' : '') + '</div><b>' + numW(e.amount) + '</b></li>';
+      }).join('') + '</ul></div>';
+  }).join('') : '<div class="empty">[+ 비용 추가]로 결혼식에 들어간 비용을 넣어 주세요.</div>';
+}
+function syncExCat() { $('exCatTextField').classList.toggle('hidden', $('exCat').value !== '기타'); }
+function parseExAmount() { return parseInt(String($('exAmount').value).replace(/[^\d]/g, ''), 10) || 0; }
+function onExAmount() { var n = parseExAmount(); $('exAmount').value = n ? n.toLocaleString('ko-KR') : ''; }
+function openExpense(id) {
+  var e = id ? expenses[id] : null;
+  _exId = e ? id : null;
+  $('exCat').innerHTML = EX_CATS.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+  // 기타에서 전에 쓴 분류 이름을 고를 수 있게
+  var used = {}; exArr().forEach(function (x) { if (x.cat === '기타' && x.catText) used[x.catText] = 1; });
+  $('exCatList').innerHTML = Object.keys(used).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  $('exTitle').textContent = e ? '비용 수정' : '비용 추가';
+  $('exCat').value = e && EX_CATS.indexOf(e.cat) >= 0 ? e.cat : (e ? '기타' : EX_CATS[0]);
+  $('exCatText').value = e ? (e.cat === '기타' ? (e.catText || '') : (EX_CATS.indexOf(e.cat) < 0 ? e.cat || '' : '')) : '';
+  $('exItem').value = e ? e.item || '' : '';
+  $('exAmount').value = e && e.amount ? Number(e.amount).toLocaleString('ko-KR') : '';
+  $('exMemo').value = e ? e.memo || '' : '';
+  $('exInfo').textContent = e && e.createdAt ? '입력 ' + new Date(e.createdAt).toLocaleString('ko-KR') + (e.by ? ' · ' + e.by : '') + (e.updatedAt && e.updatedAt !== e.createdAt ? ' · 수정 ' + new Date(e.updatedAt).toLocaleString('ko-KR') : '') : '';
+  $('exDelRow').classList.toggle('hidden', !e);
+  syncExCat();
+  $('exBg').classList.remove('hidden');
+  openLayer('expense', function () { $('exBg').classList.add('hidden'); _exId = null; });
+  if (!e) setTimeout(function () { $('exItem').focus(); }, 60);
+}
+function closeExpense() { if (!closeLayer('expense')) { $('exBg').classList.add('hidden'); _exId = null; } }
+function saveExpense() {
+  var cat = $('exCat').value, catText = $('exCatText').value.trim(), item = $('exItem').value.trim(), amount = parseExAmount();
+  if (cat === '기타' && !catText) { notice('분류 이름을 입력해 주세요', '기타를 고르면 분류 이름을 직접 적습니다. 예: 폐백, 피로연'); return; }
+  if (!item) { notice('내용을 입력해 주세요', '예: 아펠가모 대관료'); return; }
+  if (!amount) { notice('금액을 입력해 주세요'); return; }
+  var data = { cat: cat, catText: cat === '기타' ? catText : null, item: item, amount: amount, memo: $('exMemo').value.trim() || null,
+               updatedAt: firebase.database.ServerValue.TIMESTAMP, updatedBy: _me.email };
+  var p;
+  if (_exId) p = _db.ref(ROOT + '/data/expenses/' + _exId).update(data);
+  else { data.createdAt = firebase.database.ServerValue.TIMESTAMP; data.by = _me.email; p = _db.ref(ROOT + '/data/expenses').push(data); }
+  p.then(function () { closeExpense(); toast(item + ' ' + won(amount) + ' 저장했습니다'); }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
+}
+function deleteExpense() {
+  if (!_exId) return;
+  var id = _exId, e = expenses[id];
+  ask('비용 삭제', exCatName(e) + ' · ' + (e.item || '') + ' ' + won(e.amount) + '\n이 비용을 지울까요? 되돌릴 수 없습니다.', '삭제', true).then(function (ok) {
+    if (!ok) return;
+    _db.ref(ROOT + '/data/expenses/' + id).remove().then(function () { closeExpense(); toast('삭제했습니다'); }).catch(function (err) { notice('삭제하지 못했습니다', err.message); });
+  });
+}
+function exportSettleCsv() {
+  if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
+    notice('이 화면에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬이나 사파리에서 다시 눌러 주세요.');
+    return;
+  }
+  function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  var t = calcTotals(), gx = exGroups(), exSum = gx.reduce(function (s, g) { return s + g.sum; }, 0);
+  var L = [];
+  L.push(['구분', '분류', '내용', '건수', '금액(원)', '메모'].map(cell).join(','));
+  L.push(['수입', '축의금', '현장 봉투', t.cashCount, t.cash, ''].map(cell).join(','));
+  L.push(['수입', '축의금', '현금만 전달 (미방문·식사 안 함)', t.sentCount, t.sent, ''].map(cell).join(','));
+  var acctIds = ACCOUNTS.map(function (a) { return a.id; });
+  Object.keys(t.acct).forEach(function (id) { if (acctIds.indexOf(id) < 0) acctIds.push(id); });
+  acctIds.forEach(function (id) { var r = t.acct[id] || { n: 0, sum: 0 }; L.push(['수입', '축의금', '계좌 · ' + acctLabel(id), r.n, r.sum, ''].map(cell).join(',')); });
+  L.push(['수입 합계', '', '', t.cashCount + t.sentCount + t.bankCount, t.gift, ''].map(cell).join(','));
+  gx.forEach(function (g) { g.items.forEach(function (e) { L.push(['지출', g.name, e.item || '', 1, Number(e.amount) || 0, e.memo || ''].map(cell).join(',')); }); });
+  gx.forEach(function (g) { L.push(['지출 분류 합계', g.name, '', g.items.length, g.sum, ''].map(cell).join(',')); });
+  L.push(['지출 합계', '', '', exArr().length, exSum, ''].map(cell).join(','));
+  L.push([t.gift - exSum >= 0 ? '남는 금액' : '부족한 금액', '', '수입 − 지출', '', t.gift - exSum, ''].map(cell).join(','));
+  var d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  var blob = new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '결혼식정산_' + ymd + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 // 현황에서 이름을 누르면 접수 화면에서 그분 접수 창을 엶
@@ -1399,6 +1646,7 @@ function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 + '%' : '-'; }
 function renderStats() {
   renderSorted('st');
   var t = calcTotals();
+  renderAgg(t);
   $('kpis').innerHTML = [
     ['청첩장 배포', t.invited + '명', invBreakdown()],
     ['청첩장 받고 방문', t.invVisited + '명', '방문율 ' + pct(t.invVisited, t.invited) + ' · 미방문 ' + (t.invited - t.invVisited) + '명'],
@@ -1476,7 +1724,8 @@ function renderStats() {
     ah += '<tr><td>' + esc(acctLabel(id)) + (a ? '<small>…' + esc(a.tail) + '</small>' : '') + '</td><td>' + r.n + '</td><td>' + num(r.sum) + '</td><td>' + pct(r.sum, t.gift) + '</td></tr>';
   });
   ah += '<tr><td>현장 접수<small>식장에서 받은 봉투</small></td><td>' + t.cashCount + '</td><td>' + num(t.cash) + '</td><td>' + pct(t.cash, t.gift) + '</td></tr>';
-  ah += '<tr class="sum"><td>합계</td><td>' + (t.cashCount + t.bankCount) + '</td><td>' + num(t.gift) + '</td><td>' + (t.gift ? '100%' : '-') + '</td></tr>';
+  ah += '<tr><td>현금만 전달<small>미방문·식사 안 함</small></td><td>' + t.sentCount + '</td><td>' + num(t.sent) + '</td><td>' + pct(t.sent, t.gift) + '</td></tr>';
+  ah += '<tr class="sum"><td>합계</td><td>' + (t.cashCount + t.sentCount + t.bankCount) + '</td><td>' + num(t.gift) + '</td><td>' + (t.gift ? '100%' : '-') + '</td></tr>';
   $('acctTable').innerHTML = ah;
   $('acctNote').textContent = '계좌 입금 ' + t.bankCount + '건 중 식장에 오지 않고 계좌로만 보낸 분 ' + t.bankOnly + '명';
 
@@ -1517,10 +1766,9 @@ function renderStats() {
     if (g.invited) r.inv++;
     if (g.visited) {
       if (g.invited) r.invV++; else r.walk++;
-      r.gift += cashGift(g);
       r.tickets += Number(g.tickets) || 0;
     }
-    r.gift += bankGift(g);
+    r.gift += totalGift(g);   // 현장 + 현금만 전달 + 계좌
   });
   // 휴대폰 폭에 맞도록 방문율은 방문 칸 아래에, 축의금은 만원 단위로 표시
   function visitCell(v, inv) { return v + (inv ? '<small>' + pct(v, inv) + '</small>' : ''); }
@@ -1559,7 +1807,7 @@ function renderStats() {
   $('typeTable').innerHTML = th;
 
   var dist = {};
-  guestArr().forEach(function (g) { if (g.visited || bankGift(g)) { var a = totalGift(g); dist[a] = (dist[a] || 0) + 1; } });
+  guestArr().forEach(function (g) { if (g.visited || bankGift(g) || sentGift(g)) { var a = totalGift(g); dist[a] = (dist[a] || 0) + 1; } });
   var keys = Object.keys(dist).map(Number).sort(function (a, b) { return a - b; });
   var max = Math.max.apply(null, keys.map(function (k) { return dist[k]; }).concat([1]));
   $('amountDist').innerHTML = keys.length ? keys.map(function (k) {
