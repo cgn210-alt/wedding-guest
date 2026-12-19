@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -266,7 +266,8 @@
     <div class="mWho hidden" id="mWho"></div>
     <div class="field" id="mNameField">
       <label>이름</label>
-      <input id="mName" class="input" autocomplete="off">
+      <input id="mName" class="input" autocomplete="off" oninput="renderNameHits()">
+      <ul class="name-hits hidden" id="mNameHits"></ul>
     </div>
     <div class="field" id="mGroupField">
       <label>그룹</label>
@@ -407,7 +408,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=21"></script>
+<script src="common.js?v=22"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -903,6 +904,7 @@ function openGuest(id) {
   $('mGift').placeholder = !_isAdmin && g.visited && Number(g.gift) ? '입력되어 있음 · 바꿀 때만 새로 입력' : '0';
   setStaffWho(g);
   setSentFields(g);
+  $('mNameHits').classList.add('hidden');
   segSet('mAcct', g.bankAcct || '');
   $('mBank').value = bankGift(g) ? bankGift(g).toLocaleString('ko-KR') : '';
   var rv = rsvpOf(g);
@@ -930,8 +932,8 @@ function openGuest(id) {
   openModal();
 }
 
-function openWalkIn() {
-  _edit = { id: null, from: 'walk' };
+function openWalkIn(mode) {
+  _edit = { id: null, from: 'walk', mode: mode || 'walk' };
   $('mTitle').textContent = '명단에 없는 방문자 접수';
   $('mName').value = $('recvSearch').value.trim();
   var etc = sortedGroups().filter(function (g) { return g.name === '기타'; })[0];
@@ -954,7 +956,52 @@ function openWalkIn() {
   $('mExtra').classList.add('hidden');
   $('mInfo').textContent = '';
   openModal();
+  renderNameHits();
   if (!$('mName').value) setTimeout(function () { $('mName').focus(); }, 50);
+}
+
+// 새로 등록하는 창에서 이름을 치면, 이미 등록된 같은(비슷한) 이름과 소속(그룹)을 아래에 보여 줌
+// 누르면 그분 기록을 열어 같은 종류(방문 접수 / 현금만 전달 / 계좌 입금)로 이어서 입력
+function nameStatus(g) {
+  if (g.visited) return g.invited ? '방문 접수됨' : '명단 외 방문';
+  if (sentGift(g)) return '현금만 전달';
+  if (_isAdmin && bankGift(g)) return '계좌 입금';
+  return g.invited ? '청첩장 명단' : '미방문';
+}
+function renderNameHits() {
+  var box = $('mNameHits');
+  var q = $('mName').value.replace(/\s/g, '');
+  if (!_edit || _edit.id || !q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  var hits = guestArr().filter(function (g) { return String(g.name).replace(/\s/g, '').indexOf(q) >= 0; })
+    .sort(function (a, b) {   // 똑같은 이름 먼저
+      var ea = String(a.name).replace(/\s/g, '') === q ? 0 : 1, eb = String(b.name).replace(/\s/g, '') === q ? 0 : 1;
+      return ea - eb || byName(a, b);
+    });
+  if (!hits.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  var more = hits.length > 6 ? hits.length - 6 : 0;
+  box.innerHTML = '<li class="nh-head">이미 등록된 분 ' + hits.length + '명 · 누르면 그분 기록으로 이어서 입력</li>' +
+    hits.slice(0, 6).map(function (g) {
+      return '<li onclick="pickExisting(\'' + g.id + '\')"><b>' + esc(g.name) + '</b><span>' + esc(groupName(g.groupId)) +
+        (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') + '</span><em>' + nameStatus(g) + '</em></li>';
+    }).join('') + (more ? '<li class="nh-more">외 ' + more + '명 · 이름을 더 입력하세요</li>' : '');
+  box.classList.remove('hidden');
+}
+function pickExisting(id) {
+  var mode = (_edit && _edit.mode) || 'walk', g = guests[id];
+  if (!g) return;
+  var keepSent = mode === 'sent' ? $('mSentGift').value : '', keepVia = mode === 'sent' ? $('mSentVia').value : '';
+  if (mode === 'sent' && g.visited) { toast(g.name + ' 님은 이미 방문 접수되어 있습니다'); openGuest(id); return; }
+  if (mode === 'walk' && g.visited) toast(g.name + ' 님은 이미 방문 접수되어 있습니다');
+  openGuest(id);
+  if (mode === 'sent') {
+    $('mVisited').checked = false; $('mTickets').value = 0; $('mSent').checked = true; syncVisitFields();
+    if (keepSent) $('mSentGift').value = keepSent;
+    if (keepVia) $('mSentVia').value = keepVia;
+    $('mTitle').textContent = '현금만 전달 (미방문·식사 안 함)'; $('mSave').textContent = '접수 완료';
+  } else if (mode === 'bank' && !g.visited) {
+    $('mVisited').checked = false; $('mTickets').value = 0; syncVisitFields();
+    $('mTitle').textContent = '계좌 입금 기록 (식장 미방문)'; $('mSave').textContent = '저장';
+  }
 }
 
 // 현금만 전해 주신 분 (식장 방문·식사 없이 봉투만): 검색칸 이름과 똑같은 분이 한 명이면 그분, 아니면 새로 등록
@@ -963,7 +1010,7 @@ function openSentOnly() {
   var same = q ? guestArr().filter(function (g) { return g.name === q; }) : [];
   if (same.length === 1 && !same[0].visited) openGuest(same[0].id);
   else {
-    openWalkIn();
+    openWalkIn('sent');
     if (same.length > 1) toast('같은 이름이 ' + same.length + '명 있습니다. 명단에서 해당 분을 찾아 누른 뒤 [식장 방문]을 끄고 기록해 주세요');
     if (same.length === 1) toast(same[0].name + ' 님은 이미 방문 접수되어 있습니다');
   }
@@ -985,7 +1032,7 @@ function openBankOnly() {
       $('mSave').textContent = '저장';
     }
   } else {
-    openWalkIn();
+    openWalkIn('bank');
     $('mVisited').checked = false; $('mTickets').value = 0; syncVisitFields();
     $('mSave').textContent = '저장';
     if (same.length > 1) toast('같은 이름이 ' + same.length + '명 있습니다. 명단 탭에서 해당 분을 눌러 기록해 주세요');

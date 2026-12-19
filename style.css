@@ -337,3 +337,12 @@ body:not(.staff) .staff-only { display: none !important; }
 .badge.b-sent { background: #fff3d6; color: #9a6200; }
 .sl-tabs { grid-template-columns: repeat(4, 1fr); }
 .sl-tabs button { font-size: 12.5px; }
+/* 새로 등록할 때 이미 등록된 이름·소속 보여 주기 */
+.name-hits { list-style: none; margin: 6px 0 0; padding: 0; border: 1.5px solid var(--accent); border-radius: 12px; overflow: hidden; background: #fff; }
+.name-hits li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+.name-hits li:first-child { border-top: 0; }
+.name-hits li span { flex: 1; color: var(--sub); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-hits li em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+.name-hits li:active { background: var(--accent-soft); }
+.name-hits .nh-head { cursor: default; background: var(--accent-soft); color: var(--accent-dark, var(--accent)); font-size: 12.5px; font-weight: 700; }
+.name-hits .nh-more { cursor: default; color: var(--sub); font-size: 12.5px; }
