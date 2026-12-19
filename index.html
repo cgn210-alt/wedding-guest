@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -69,6 +69,7 @@
       </div>
       <ul class="list" id="recvResults" style="margin-top:8px"></ul>
       <button class="btn block dashed" style="margin-top:10px" onclick="openWalkIn()">+ 명단에 없는 방문자 접수</button>
+      <button class="btn block dashed" style="margin-top:8px" onclick="openSentOnly()">+ 현금만 전해 주신 분 접수 <small>미방문·식사 안 함</small></button>
       <button class="btn block dashed admin-only" style="margin-top:8px" onclick="openBankOnly()">+ 계좌로만 보내신 분 기록</button>
       <button class="btn block dashed staff-only" style="margin-top:8px" onclick="openBankFind()">계좌로만 보내신 분 찾기</button>
       <button class="btn block dashed" style="margin-top:8px" onclick="openScan()">QR로 초대 확인</button>
@@ -138,7 +139,7 @@
   <div class="wrap hidden" id="tab-stats">
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 계좌로만</span></h2>
+      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 현금만 전달 · 계좌로만</span></h2>
       <div class="sl-tabs" id="stSlTabs"></div>
       <div class="muted" id="stSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
       <input id="stSlSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderSorted('st')" autocomplete="off" style="margin-bottom:6px">
@@ -185,7 +186,7 @@
   <div class="wrap hidden" id="tab-now">
     <div class="now-kpis" id="nowKpis"></div>
     <div class="card">
-      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 계좌로만</span></h2>
+      <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 현금만 전달 · 계좌로만</span></h2>
       <div class="sl-tabs" id="nowSlTabs"></div>
       <div class="muted" id="nowSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
       <input id="nowSlSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderSorted('now')" autocomplete="off" style="margin-bottom:6px">
@@ -295,6 +296,20 @@
         </div>
       </div>
     </div>
+    <div id="mSentBox" class="visit-box hidden">
+      <label class="sent-chk"><input type="checkbox" id="mSent" onchange="syncVisitFields()"> 현금만 전달 <small>식장 방문·식사 없이 봉투만 받음</small></label>
+      <div id="mSentFields" style="margin-top:10px">
+        <div class="field">
+          <label>받은 현금 <small>원</small></label>
+          <input id="mSentGift" class="input gift-input" inputmode="numeric" autocomplete="off" placeholder="0" oninput="onSentInput()">
+          <div class="quick" id="mSentQuick"></div>
+        </div>
+        <div class="field">
+          <label>전해 주신 분 <small>선택 · 예: 홍길동 집사 통해</small></label>
+          <input id="mSentVia" class="input" autocomplete="off">
+        </div>
+      </div>
+    </div>
     <div id="mVisitFields" class="visit-box">
       <div class="field">
         <label>축의금 <small>원</small></label>
@@ -392,7 +407,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=20"></script>
+<script src="common.js?v=21"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -525,7 +540,7 @@ function calcNow() {
 function calcTotals() {
   // gift = 현장(cash) + 계좌(bank) 합계, acct = 계좌별 { n: 건수, sum: 금액 }
   var t = { invited: 0, invVisited: 0, walk: 0, visited: 0, gift: 0, giftCount: 0, tickets: 0,
-            cash: 0, cashCount: 0, bank: 0, bankCount: 0, bankOnly: 0, acct: {} };
+            cash: 0, cashCount: 0, sent: 0, sentCount: 0, bank: 0, bankCount: 0, bankOnly: 0, acct: {} };
   ACCOUNTS.forEach(function (a) { t.acct[a.id] = { n: 0, sum: 0 }; });
   guestArr().forEach(function (g) {
     if (g.invited) t.invited++;
@@ -536,23 +551,24 @@ function calcTotals() {
       if (cashGift(g) > 0) t.cashCount++;
       t.tickets += Number(g.tickets) || 0;
     }
+    if (sentGift(g) > 0) { t.sent += sentGift(g); t.sentCount++; }
     var b = bankGift(g);
     if (b > 0) {
       var r = t.acct[g.bankAcct] || (t.acct[g.bankAcct] = { n: 0, sum: 0 });
       r.n++; r.sum += b;
       t.bank += b; t.bankCount++;
-      if (!g.visited) t.bankOnly++;
+      if (!g.visited && !sentGift(g)) t.bankOnly++;
     }
     if (totalGift(g) > 0) t.giftCount++;
   });
-  t.gift = t.cash + t.bank;
+  t.gift = t.cash + t.sent + t.bank;
   return t;
 }
 
 function renderTop() {
   var n = calcNow();
   $('topMini').innerHTML = '<span>방문 ' + n.visited + '명</span>' +
-    '<span>' + (_isAdmin ? '축의금 ' + won(calcTotals().gift) : '현장 축의금 ' + won(calcTotals().cash)) + '</span>' +
+    '<span>' + (_isAdmin ? '축의금 ' + won(calcTotals().gift) : '현장 축의금 ' + won(calcTotals().cash + calcTotals().sent)) + '</span>' +
     '<span>식권 ' + n.tickets + '장</span>' +
     (_isAdmin ? '' : '<span>참석 회신 도착 ' + n.arrived + ' / ' + n.rsvpYes + '명</span>');
   // 접수 화면 위 큰 숫자 (모두에게 보임)
@@ -571,7 +587,7 @@ function renderNow() {
     '<div class="kpi"><div class="k">참석 회신 도착</div><div class="v">' + n.arrived + ' / ' + n.rsvpYes + '명</div><div class="s">아직 ' + (n.rsvpYes - n.arrived) + '명</div></div>';
   // 현장에서 받은 축의금 합계 (봉투 정산 확인용, 계좌 입금 제외)
   var t = calcTotals();
-  $('nowKpis').innerHTML += '<div class="kpi wide2"><div class="k">현장 축의금 합계 <small>계좌 입금 제외</small></div><div class="v">' + won(t.cash) + '</div><div class="s">' + t.cashCount + '건 · 봉투 정산 확인용</div></div>';
+  $('nowKpis').innerHTML += '<div class="kpi wide2"><div class="k">현장 축의금 합계 <small>계좌 입금 제외</small></div><div class="v">' + won(t.cash + t.sent) + '</div><div class="s">방문 ' + t.cashCount + '건 ' + won(t.cash) + ' · 현금만 전달 ' + t.sentCount + '건 ' + won(t.sent) + ' · 봉투 정산 확인용</div></div>';
   $('nowPre').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>구분</th><th class="num">인원</th><th class="num">방문</th></tr></thead><tbody>' +
     '<tr><td>청첩장 명단</td><td class="num">' + n.invited + '명</td><td class="num">' + n.invVisited + '명</td></tr>' +
     '<tr><td>참석 회신 <small class="muted">오실 인원 ' + n.heads + '명</small></td><td class="num">' + n.rsvpYes + '명</td><td class="num">' + n.arrived + '명 <small class="muted">식권 ' + n.arrivedTickets + '장</small></td></tr>' +
@@ -609,23 +625,28 @@ function renderSorted(k) {
   var visit = all.filter(function (g) { return g.visited; });
   var tk = visit.filter(function (g) { return (Number(g.tickets) || 0) > 0; });
   var bank = all.filter(function (g) { return bankGift(g) > 0 && !g.visited; });
-  var sets = { visit: visit, ticket: tk, bank: bank };
-  var labels = { visit: '방문 접수', ticket: '식권 받은 분', bank: '계좌로만' };
+  var sent = all.filter(function (g) { return sentGift(g) > 0; });
+  var sets = { visit: visit, ticket: tk, sent: sent, bank: bank };
+  var labels = { visit: '방문 접수', ticket: '식권 받은 분', sent: '현금만 전달', bank: '계좌로만' };
   var kind = _slKind[k] || 'visit';
-  $(k + 'SlTabs').innerHTML = ['visit', 'ticket', 'bank'].map(function (x) {
+  $(k + 'SlTabs').innerHTML = ['visit', 'ticket', 'sent', 'bank'].map(function (x) {
     return '<button class="' + (x === kind ? 'on' : '') + '" onclick="slSet(\'' + k + '\',\'' + x + '\')">' + labels[x] + ' <b>' + sets[x].length + '</b></button>';
   }).join('');
   var sumT = function (a) { return a.reduce(function (s, g) { return s + (Number(g.tickets) || 0); }, 0); };
   var sum = kind === 'visit' ? '방문 ' + visit.length + '명 · 청첩장 손님 ' + visit.filter(function (g) { return g.invited; }).length + '명 · 명단 외 ' + visit.filter(function (g) { return !g.invited; }).length + '명' +
       ' · 식권 없이 방문 ' + (visit.length - tk.length) + '명'
     : kind === 'ticket' ? '식권 받은 분 ' + tk.length + '명 · 식권 합계 ' + sumT(tk) + '장'
+    : kind === 'sent' ? '식장 방문·식사 없이 현금(봉투)만 전해 주신 분 ' + sent.length + '명 · 합계 ' + won(sent.reduce(function (s, g) { return s + sentGift(g); }, 0))
     : '식장에 오지 않고 계좌로만 보내신 분 ' + bank.length + '명' + (_isAdmin ? ' · 합계 ' + won(bank.reduce(function (s, g) { return s + bankGift(g); }, 0)) : '');
   $(k + 'SlSum').textContent = sum;
   var q = $(k + 'SlSearch').value.replace(/\s/g, '');
   var arr = sets[kind].filter(function (g) { return !q || String(g.name).replace(/\s/g, '').indexOf(q) >= 0; }).sort(byName);
   $(k + 'SlList').innerHTML = arr.length ? arr.map(function (g) {
     var right = '', badge = '';
-    if (kind === 'bank') {
+    if (kind === 'sent') {
+      badge = ' <span class="badge b-sent">현금만 전달</span>';
+      right = _isAdmin ? '<div class="amt">' + manwon(sentGift(g)) + '</div>' : '';
+    } else if (kind === 'bank') {
       badge = ' <span class="badge b-bank">계좌로 보내심</span>';
       if (_isAdmin) right = '<div class="amt">' + manwon(bankGift(g)) + '<small>' + esc(acctLabel(g.bankAcct)) + '</small></div>';
     } else {
@@ -636,7 +657,7 @@ function renderSorted(k) {
     return '<li' + click + '><div class="av' + (kind === 'bank' ? '' : (g.invited ? ' ok' : ' walk')) + '">' + esc(String(g.name).charAt(0)) + '</div>' +
       '<div class="body"><div class="nm">' + esc(g.name) + badge + '</div>' +
       '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') +
-      (kind !== 'bank' && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
+      (kind === 'sent' ? (g.sentVia ? ' · ' + esc(g.sentVia) : '') + (g.sentAt ? ' · ' + hm(g.sentAt) : '') : kind !== 'bank' && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
   }).join('') : '<li class="empty-li"><div class="empty" style="width:100%">' + (q ? '찾는 분이 없습니다.' : '아직 해당하는 분이 없습니다.') + '</div></li>';
 }
 
@@ -646,13 +667,13 @@ function recvFromNow(id) { setTab('recv'); setTimeout(function () { openGuest(id
 function guestLi(g) {
   var bank = _isAdmin ? bankGift(g) : 0;   // 접수 담당자에게는 계좌 입금·금액을 보이지 않음
   var badge = g.visited ? (g.invited ? '<span class="badge b-ok">방문</span>' : '<span class="badge b-walk">명단 외</span>')
-                        : (bank ? '<span class="badge b-bank">계좌 입금</span>' : '<span class="badge b-wait">미방문</span>');
+                        : sentGift(g) ? '<span class="badge b-sent">현금만 전달</span>' : (bank ? '<span class="badge b-bank">계좌 입금</span>' : '<span class="badge b-wait">미방문</span>');
   var avCls = g.visited ? (g.invited ? 'ok' : 'walk') : '';
   var sub = [];
   if (g.visited) sub.push('식권 ' + (Number(g.tickets) || 0) + '장');
   if (bank) sub.push(acctLabel(g.bankAcct) + (g.visited ? ' ' + manwon(bank) : ''));
   var right = !_isAdmin ? (g.visited ? '<div class="amt tk">식권 ' + (Number(g.tickets) || 0) + '장</div>' : '')
-    : (g.visited || bank) ? '<div class="amt">' + manwon(totalGift(g)) + '<small>' + esc(sub.join(' · ')) + '</small></div>' : '';
+    : (g.visited || bank || sentGift(g)) ? '<div class="amt">' + manwon(totalGift(g)) + '<small>' + esc(sub.join(' · ')) + '</small></div>' : '';
   var inv = _isAdmin && g.invited && invTypeLabel(g.invType) ?' <span class="badge b-inv">' + invTypeLabel(g.invType) + '</span>' : '';
   var rv = !g.visited && rsvpOf(g);
   if (rv) inv += rv.answer === 'yes' ? ' <span class="badge b-rsvp">참석 회신 ' + rv.count + '명</span>' : ' <span class="badge b-rsvp-no">불참 회신</span>';
@@ -870,17 +891,18 @@ function openGuest(id) {
   var g = guests[id]; if (!g) return;
   var fromRecv = _tab === 'recv' || !_isAdmin;   // 접수 담당자는 어디서 눌러도 접수 창
   _edit = { id: id, from: fromRecv ? 'recv' : 'list' };
-  $('mTitle').textContent = fromRecv && !g.visited ? '방문 접수' : '정보 수정';
+  $('mTitle').textContent = sentGift(g) && !g.visited ? '현금만 전달 (미방문·식사 안 함)' : fromRecv && !g.visited ? '방문 접수' : '정보 수정';
   $('mName').value = g.name || '';
   $('mGroup').value = groups[g.groupId] ? g.groupId : (sortedGroups()[0] || {}).id || '';
   $('mInvited').checked = !!g.invited;
   segSet('mType', g.invType || '');
-  var visited = !!g.visited || fromRecv;
+  var visited = !!g.visited || (fromRecv && !sentGift(g));   // 현금만 전달로 접수된 분은 방문으로 바꾸지 않음
   $('mVisited').checked = visited;
   $('mGift').value = g.visited && g.gift && _isAdmin ? Number(g.gift).toLocaleString('ko-KR') : '';
   // 접수 담당자: 이미 넣은 금액은 보이지 않고, 바꿀 때만 새로 입력 (비워 두면 그대로)
   $('mGift').placeholder = !_isAdmin && g.visited && Number(g.gift) ? '입력되어 있음 · 바꿀 때만 새로 입력' : '0';
   setStaffWho(g);
+  setSentFields(g);
   segSet('mAcct', g.bankAcct || '');
   $('mBank').value = bankGift(g) ? bankGift(g).toLocaleString('ko-KR') : '';
   var rv = rsvpOf(g);
@@ -890,17 +912,18 @@ function openGuest(id) {
   _edit.rsvp0 = rsvpFieldKey();
   $('mMemo').value = g.memo || '';
   $('mPhone').value = g.phone || '';
-  $('mSave').textContent = fromRecv && !g.visited ? '접수 완료' : '저장';
+  $('mSave').textContent = fromRecv && !g.visited && !sentGift(g) ? '접수 완료' : '저장';
   $('mCancelVisit').classList.toggle('hidden', !g.visited);
   $('mDelete').classList.toggle('hidden', !_isAdmin);
-  $('mExtra').classList.toggle('hidden', !_isAdmin && !g.visited);
+  $('mExtra').classList.toggle('hidden', !_isAdmin && !g.visited && !sentGift(g));
   var info = [];
   if (!_isAdmin) {   // 접수 담당자: 접수 시각만 (누가 입력했는지, 회신 경로 등은 보이지 않음)
-    $('mInfo').textContent = g.visited && g.visitedAt ? '접수 ' + hm(g.visitedAt) : '';
+    $('mInfo').textContent = g.visited && g.visitedAt ? '접수 ' + hm(g.visitedAt) : (sentGift(g) && g.sentAt ? '현금만 전달 접수 ' + hm(g.sentAt) : '');
     openModal();
     return;
   }
   if (g.visited && g.visitedAt) info.push('접수 ' + new Date(g.visitedAt).toLocaleString('ko-KR') + (g.visitBy ? ' · ' + g.visitBy : ''));
+  if (sentGift(g) && g.sentAt) info.push('현금만 전달 접수 ' + new Date(g.sentAt).toLocaleString('ko-KR') + (g.sentBy ? ' · ' + g.sentBy : ''));
   if (_isAdmin && bankGift(g) && g.bankAt) info.push('계좌 입금 기록 ' + new Date(g.bankAt).toLocaleString('ko-KR') + (g.bankBy ? ' · ' + g.bankBy : ''));
   if (rv) info.push('참석 회신 ' + rsvpText(rv) + ' · ' + (rv.self ? '초대 카드에서 직접' : '직접 입력' + (rv.by ? ' ' + rv.by : '')) + (rv.at ? ' · ' + new Date(rv.at).toLocaleString('ko-KR') : ''));
   $('mInfo').innerHTML = info.map(esc).join('<br>');
@@ -919,6 +942,7 @@ function openWalkIn() {
   $('mGift').value = '';
   $('mGift').placeholder = '0';
   setStaffWho(null);
+  setSentFields(null);
   setRsvpFields(null);
   _edit.rsvp0 = rsvpFieldKey();
   segSet('mAcct', '');
@@ -931,6 +955,22 @@ function openWalkIn() {
   $('mInfo').textContent = '';
   openModal();
   if (!$('mName').value) setTimeout(function () { $('mName').focus(); }, 50);
+}
+
+// 현금만 전해 주신 분 (식장 방문·식사 없이 봉투만): 검색칸 이름과 똑같은 분이 한 명이면 그분, 아니면 새로 등록
+function openSentOnly() {
+  var q = $('recvSearch').value.trim();
+  var same = q ? guestArr().filter(function (g) { return g.name === q; }) : [];
+  if (same.length === 1 && !same[0].visited) openGuest(same[0].id);
+  else {
+    openWalkIn();
+    if (same.length > 1) toast('같은 이름이 ' + same.length + '명 있습니다. 명단에서 해당 분을 찾아 누른 뒤 [식장 방문]을 끄고 기록해 주세요');
+    if (same.length === 1) toast(same[0].name + ' 님은 이미 방문 접수되어 있습니다');
+  }
+  $('mVisited').checked = false; $('mTickets').value = 0; $('mSent').checked = true; syncVisitFields();
+  $('mTitle').textContent = '현금만 전달 (미방문·식사 안 함)';
+  $('mSave').textContent = '접수 완료';
+  setTimeout(function () { ($('mName').value ? $('mSentGift') : $('mName')).focus(); }, 80);
 }
 
 // 식장에 오지 않고 계좌로만 보내신 분 기록: '식장 방문'을 끈 상태로 계좌 선택부터 시작
@@ -985,7 +1025,30 @@ function openModal() {
 }
 function closeModal() { if (!closeLayer('modal')) { $('modalBg').classList.add('hidden'); _edit = null; } }
 
-function syncVisitFields() { $('mVisitFields').classList.toggle('hidden', !$('mVisited').checked); }
+function syncVisitFields() {
+  var v = $('mVisited').checked;
+  $('mVisitFields').classList.toggle('hidden', !v);
+  // 방문하지 않은 경우에만 '현금만 전달'을 고를 수 있음
+  $('mSentBox').classList.toggle('hidden', v);
+  $('mSentFields').classList.toggle('hidden', v || !$('mSent').checked);
+  if (!v && $('mSent').checked) renderSentQuick();
+}
+function parseSent() { return parseInt(String($('mSentGift').value).replace(/[^\d]/g, ''), 10) || 0; }
+function onSentInput() { var n = parseSent(); $('mSentGift').value = n ? n.toLocaleString('ko-KR') : ''; renderSentQuick(); }
+function renderSentQuick() {
+  var cur = parseSent();
+  $('mSentQuick').innerHTML = quickAmounts().map(function (a) {
+    return '<button type="button" class="' + (a === cur ? 'on' : '') + '" onclick="$(\'mSentGift\').value=\'' + a.toLocaleString('ko-KR') + '\';renderSentQuick()">' + manwon(a) + '</button>';
+  }).join('');
+}
+// 현금만 전달 칸 채우기 (g 없으면 비움)
+function setSentFields(g) {
+  var s = g ? sentGift(g) : 0;
+  $('mSent').checked = s > 0;
+  $('mSentGift').value = s && _isAdmin ? s.toLocaleString('ko-KR') : '';
+  $('mSentGift').placeholder = s && !_isAdmin ? '입력되어 있음 · 바꿀 때만 새로 입력' : '0';
+  $('mSentVia').value = (g && g.sentVia) || '';
+}
 // 종류 버튼은 항상 보이고, '청첩장 받음'을 끄면 종류 선택도 지움
 function syncInvFields() { if (!$('mInvited').checked) segSet('mType', ''); }
 
@@ -1074,6 +1137,16 @@ function saveModal() {
     phone: phoneFmt($('mPhone').value),
     updatedAt: firebase.database.ServerValue.TIMESTAMP, updatedBy: _me.email
   };
+  var prevG = _edit.id ? guests[_edit.id] : null;
+  var sentOn = !visited && $('mSent').checked;
+  var sent = sentOn ? parseSent() : 0;
+  // 접수 담당자가 이미 받은 금액 칸을 비워 두면 기존 금액 그대로
+  if (sentOn && !sent && !_isAdmin && prevG && sentGift(prevG)) sent = sentGift(prevG);
+  if (sentOn && !sent) { notice('받은 현금을 입력해 주세요', '현금만 전달이 아니면 체크를 풀어 주세요.'); return; }
+  data.sentGift = sent || null;
+  data.sentVia = sentOn ? ($('mSentVia').value.trim() || null) : null;
+  if (sent && !(prevG && sentGift(prevG))) { data.sentAt = firebase.database.ServerValue.TIMESTAMP; data.sentBy = _me.email; }
+  if (!sent) { data.sentAt = null; data.sentBy = null; }
   var acct = segGet('mAcct'), bank = acct ? parseBank() : 0;
   if (acct && !bank) { notice('입금액을 입력해 주세요', acctFull(acct) + ' 계좌로 받은 금액을 입력해 주세요.\n계좌 입금이 아니면 선택한 계좌를 다시 눌러 해제하세요.'); return; }
   data.bankAcct = acct || null;
@@ -1109,12 +1182,12 @@ function saveModal() {
     var wasRecv = edit.from !== 'list';
     p.then(function () {
       closeModal();
-      toast((visited ? name + ' 접수 · ' + (!_isAdmin && prev && prev.visited && !parseGift() ? '축의금 그대로' : manwon(data.gift)) + ' · 식권 ' + data.tickets + '장' : (bank ? name : '저장했습니다')) +
+      toast((sent ? name + ' 현금만 전달 ' + (_isAdmin ? manwon(sent) : '접수') : visited ? name + ' 접수 · ' + (!_isAdmin && prev && prev.visited && !parseGift() ? '축의금 그대로' : manwon(data.gift)) + ' · 식권 ' + data.tickets + '장' : (bank ? name : '저장했습니다')) +
         (bank ? ' · ' + acctLabel(acct) + ' 입금 ' + manwon(bank) : ''));
       if (wasRecv) { $('recvSearch').value = ''; renderRecv(); $('recvSearch').focus(); }
     }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
   }
-  if (!data.invited && !visited && !bank) {
+  if (!data.invited && !visited && !bank && !sent) {
     ask('이대로 저장할까요?', '청첩장도 받지 않았고 방문도 하지 않은 사람으로 저장됩니다.', '저장').then(function (ok) { if (ok) write(); });
     return;
   }
@@ -1284,9 +1357,10 @@ function renderStats() {
     ['청첩장 받고 방문', t.invVisited + '명', '방문율 ' + pct(t.invVisited, t.invited) + ' · 미방문 ' + (t.invited - t.invVisited) + '명'],
     ['명단 외 방문', t.walk + '명', ''],
     ['총 방문', t.visited + '명', ''],
-    ['축의금 합계', won(t.gift), '현장 ' + won(t.cash) + ' · 계좌 ' + won(t.bank) + ' · 낸 사람 ' + t.giftCount + '명', 'wide'],
+    ['축의금 합계', won(t.gift), '현장 ' + won(t.cash) + ' · 현금만 전달 ' + won(t.sent) + ' · 계좌 ' + won(t.bank) + ' · 낸 사람 ' + t.giftCount + '명', 'wide'],
     ['1인 평균', t.giftCount ? won(Math.round(t.gift / t.giftCount)) : '-', '축의금 낸 사람 기준'],
-    ['식권 지급', t.tickets + '장', '']
+    ['식권 지급', t.tickets + '장', ''],
+    ['현금만 전달', t.sentCount + '명', won(t.sent) + ' · 미방문·식사 안 함']
   ].map(function (k) {
     return '<div class="kpi ' + (k[3] || '') + '"><div class="k">' + k[0] + '</div><div class="v">' + k[1] + '</div>' + (k[2] ? '<div class="s">' + k[2] + '</div>' : '') + '</div>';
   }).join('');

@@ -54,7 +54,9 @@ function acctLabel(id) { var a = acctById(id); return a ? a.bank + ' ' + a.holde
 function acctFull(id) { var a = acctById(id); return a ? a.bank + ' ' + a.holder + ' (…' + a.tail + ')' : acctLabel(id); }
 function cashGift(g) { return g.visited ? (Number(g.gift) || 0) : 0; }          // 식장에서 받은 축의금
 function bankGift(g) { return g.bankAcct ? (Number(g.bankGift) || 0) : 0; }      // 계좌로 받은 축의금
-function totalGift(g) { return cashGift(g) + bankGift(g); }
+// 현금만 전달: 식장에 오지 않고(식사도 안 함) 봉투만 전해 주신 분 (sentGift, 전해 준 사람 sentVia)
+function sentGift(g) { return g.visited ? 0 : (Number(g.sentGift) || 0); }
+function totalGift(g) { return cashGift(g) + sentGift(g) + bankGift(g); }
 // 초대 확인 카드: guest.cardToken 과 공개 경로 wedding/cards/{토큰} = { name } (링크를 가진 사람만 그 한 분 이름을 볼 수 있음)
 function newCardToken() {
   var a = new Uint8Array(12), s = '';
@@ -109,7 +111,8 @@ var THANK_CATS = [
   { id: 'cash', label: '현장 축의', desc: '식장에서 축의금을 내신 분' },
   { id: 'bank', label: '계좌로만', desc: '식장에 오지 않고 계좌로 보내신 분' },
   { id: 'both', label: '방문 + 계좌', desc: '식장에 오시고 계좌로도 보내신 분' },
-  { id: 'meal', label: '식사만', desc: '식장에 오셨으나 축의금 기록이 없는 분' }
+  { id: 'meal', label: '식사만', desc: '식장에 오셨으나 축의금 기록이 없는 분' },
+  { id: 'sent', label: '현금만 전달', desc: '식장에 오지 않고(식사 안 함) 봉투만 전해 주신 분' }
 ];
 var THANK_METHODS = ['문자', '전화', '선물', '직접 인사', '기타'];
 function thankCat(g) {
@@ -117,6 +120,7 @@ function thankCat(g) {
   if (g.visited && b > 0) return 'both';
   if (g.visited && c > 0) return 'cash';
   if (g.visited) return 'meal';
+  if (sentGift(g) > 0) return 'sent';
   if (b > 0) return 'bank';
   return '';
 }
