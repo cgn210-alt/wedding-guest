@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -172,6 +172,13 @@
       <h2>계좌별 누적액 <span class="muted">받은 곳 기준</span></h2>
       <div class="tbl-wrap"><table class="tbl" id="acctTable"></table></div>
       <div class="muted" id="acctNote" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>계좌별 입금 명단 <span class="muted">통장을 누르면 그룹별 명단</span></h2>
+      <div class="sl-tabs acct-tabs" id="acTabs"></div>
+      <div class="muted" id="acSum" style="margin:8px 0 8px; line-height:1.5"></div>
+      <input id="acSearch" class="input" type="search" placeholder="이름으로 찾기" oninput="renderAcctList()" autocomplete="off" style="margin-bottom:8px">
+      <div id="acList"></div>
     </div>
     <div class="card">
       <h2>계좌로만 보내신 분 <span class="muted">식장 미방문</span></h2>
@@ -476,7 +483,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=24"></script>
+<script src="common.js?v=25"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -729,6 +736,45 @@ function renderSorted(k) {
       '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') +
       (kind === 'sent' ? (g.sentVia ? ' · ' + esc(g.sentVia) : '') + (g.sentAt ? ' · ' + hm(g.sentAt) : '') : kind !== 'bank' && g.visitedAt ? ' · ' + hm(g.visitedAt) : '') + '</div></div>' + right + '</li>';
   }).join('') : '<li class="empty-li"><div class="empty" style="width:100%">' + (q ? '찾는 분이 없습니다.' : '아직 해당하는 분이 없습니다.') + '</div></li>';
+}
+
+/* ---------- 계좌별 입금 명단 (통계 탭, 마스터·관리자) ---------- */
+var _acSel = null;
+function acSet(id) { _acSel = id; renderAcctList(); }
+function renderAcctList() {
+  if (!$('acList')) return;
+  var all = guestArr().filter(function (g) { return bankGift(g) > 0; });
+  var by = {};
+  ACCOUNTS.forEach(function (a) { by[a.id] = []; });
+  all.forEach(function (g) { (by[g.bankAcct] = by[g.bankAcct] || []).push(g); });
+  if (!_acSel || !by[_acSel]) _acSel = (ACCOUNTS.filter(function (a) { return by[a.id].length; })[0] || ACCOUNTS[0] || {}).id;
+  var sum = function (a) { return a.reduce(function (s, g) { return s + bankGift(g); }, 0); };
+  $('acTabs').style.gridTemplateColumns = 'repeat(' + Math.max(1, Object.keys(by).length) + ', 1fr)';
+  $('acTabs').innerHTML = Object.keys(by).map(function (id) {
+    return '<button class="' + (id === _acSel ? 'on' : '') + '" onclick="acSet(\'' + id + '\')">' + esc(acctLabel(id)) +
+      ' <b>' + by[id].length + '명</b><small>' + manwon(sum(by[id])) + '</small></button>';
+  }).join('');
+  var list = by[_acSel] || [];
+  var visited = list.filter(function (g) { return g.visited; }).length;
+  $('acSum').textContent = acctLabel(_acSel) + ' 입금 ' + list.length + '명 · 합계 ' + won(sum(list)) +
+    ' · 계좌로만 ' + (list.length - visited) + '명 · 방문하고 계좌로도 ' + visited + '명';
+  var q = $('acSearch').value.replace(/\s/g, '');
+  var shown = list.filter(function (g) { return !q || String(g.name).replace(/\s/g, '').indexOf(q) >= 0; });
+  var grs = sortedGroups().map(function (gr) { return { id: gr.id, name: gr.name }; });
+  var known = {}; grs.forEach(function (gr) { known[gr.id] = 1; });
+  if (shown.some(function (g) { return !known[g.groupId]; })) grs.push({ id: '__none', name: '그룹 없음' });
+  var html = grs.map(function (gr) {
+    var items = shown.filter(function (g) { return gr.id === '__none' ? !known[g.groupId] : g.groupId === gr.id; }).sort(byName);
+    if (!items.length) return '';
+    return '<div class="ex-grp"><div class="ex-hd"><b>' + esc(gr.name) + '</b><span>' + items.length + '명 · ' + won(sum(items)) + '</span></div>' +
+      '<ul class="list ex-ul">' + items.map(function (g) {
+        return '<li onclick="openGuest(\'' + g.id + '\')"><div class="av' + (g.visited ? ' ok' : '') + '">' + esc(String(g.name).charAt(0)) + '</div>' +
+          '<div class="body"><div class="nm">' + esc(g.name) + (g.visited ? ' <span class="badge b-walk">방문도 함</span>' : '') + '</div>' +
+          '<div class="meta">' + esc(groupName(g.groupId)) + (memoShown(g) ? ' · ' + esc(memoShown(g)) : '') + '</div></div>' +
+          '<div class="amt">' + manwon(bankGift(g)) + '</div></li>';
+      }).join('') + '</ul></div>';
+  }).join('');
+  $('acList').innerHTML = html || '<div class="empty">' + (q ? '찾는 분이 없습니다.' : '이 계좌로 입금한 분이 없습니다.') + '</div>';
 }
 
 /* ---------- 분류별 집계 (통계 탭) ---------- */
@@ -1734,6 +1780,7 @@ function renderStats() {
   ah += '<tr class="sum"><td>합계</td><td>' + (t.cashCount + t.sentCount + t.bankCount) + '</td><td>' + num(t.gift) + '</td><td>' + (t.gift ? '100%' : '-') + '</td></tr>';
   $('acctTable').innerHTML = ah;
   $('acctNote').textContent = '계좌 입금 ' + t.bankCount + '건 중 식장에 오지 않고 계좌로만 보낸 분 ' + t.bankOnly + '명';
+  renderAcctList();
 
   // 계좌로만 보내신 분 (식장 미방문 + 계좌 입금): 계좌별 인원·금액과 명단
   var bo = guestArr().filter(function (g) { return !g.visited && bankGift(g) > 0; });

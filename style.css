@@ -374,3 +374,5 @@ body:not(.staff) .staff-only { display: none !important; }
 .ex-ul li b { font-size: 14.5px; flex-shrink: 0; }
 @media (max-width: 420px) { .settle-top { grid-template-columns: 1fr; } .st-box { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .st-box b { margin-top: 0; } }
 .tabs button { margin: 0 2px; }
+.acct-tabs button small { display: block; font-size: 11.5px; font-weight: 700; color: var(--sub); }
+.acct-tabs button.on small { color: var(--accent); }
