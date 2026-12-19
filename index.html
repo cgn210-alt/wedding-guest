@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -420,7 +420,7 @@
       <input id="exItem" class="input" autocomplete="off">
     </div>
     <div class="field">
-      <label>금액 <small>원</small></label>
+      <label>금액 <small id="exAmountHint">원</small></label>
       <input id="exAmount" class="input gift-input" inputmode="numeric" autocomplete="off" placeholder="0" oninput="onExAmount()">
     </div>
     <div class="field">
@@ -476,7 +476,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=23"></script>
+<script src="common.js?v=24"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -732,7 +732,7 @@ function renderSorted(k) {
 }
 
 /* ---------- 분류별 집계 (통계 탭) ---------- */
-function numW(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
+function numW(n) { n = Number(n) || 0; return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('ko-KR'); }
 function renderAgg(t) {
   var all = guestArr();
   // 1) 축의 형태별: 답례 분류와 같은 기준 (한 분은 한 칸)
@@ -788,7 +788,9 @@ function renderAgg(t) {
 /* ---------- 정산: 결혼식 비용(지출)과 수입(축의금) ---------- */
 // wedding/data/expenses/{id} = { cat, catText(기타일 때), item, amount, memo, createdAt, by, updatedAt, updatedBy }
 var expenses = {};
-var EX_CATS = ['예식장 대관', '식대', '스드메 (스튜디오·드레스·메이크업)', '한복·예복', '꽃·장식', '사진·영상', '청첩장·답례품', '사례비 (주례·축가·반주)', '교통·숙박', '기타'];
+var EX_CATS = ['예식장 대관', '식대', '스드메 (스튜디오·드레스·메이크업)', '한복·예복', '꽃·장식', '사진·영상', '청첩장·답례품', '사례비 (주례·축가·반주)', '교통·숙박', '할인·환급', '기타'];
+// 할인·환급은 지출에서 빼는 금액: 음수로 저장 (입력은 양수로 받음)
+var EX_MINUS = '할인·환급';
 var _exId = null;
 function exCatName(e) { return e.cat === '기타' ? (String(e.catText || '').trim() || '기타') : (e.cat || '기타'); }
 function exArr() { return Object.keys(expenses).map(function (id) { return Object.assign({ id: id }, expenses[id]); }); }
@@ -840,7 +842,10 @@ function renderSettle() {
       }).join('') + '</ul></div>';
   }).join('') : '<div class="empty">[+ 비용 추가]로 결혼식에 들어간 비용을 넣어 주세요.</div>';
 }
-function syncExCat() { $('exCatTextField').classList.toggle('hidden', $('exCat').value !== '기타'); }
+function syncExCat() {
+  $('exCatTextField').classList.toggle('hidden', $('exCat').value !== '기타');
+  $('exAmountHint').textContent = $('exCat').value === EX_MINUS ? '원 · 할인받은 금액을 그대로 적으면 지출에서 뺍니다' : '원';
+}
 function parseExAmount() { return parseInt(String($('exAmount').value).replace(/[^\d]/g, ''), 10) || 0; }
 function onExAmount() { var n = parseExAmount(); $('exAmount').value = n ? n.toLocaleString('ko-KR') : ''; }
 function openExpense(id) {
@@ -854,7 +859,7 @@ function openExpense(id) {
   $('exCat').value = e && EX_CATS.indexOf(e.cat) >= 0 ? e.cat : (e ? '기타' : EX_CATS[0]);
   $('exCatText').value = e ? (e.cat === '기타' ? (e.catText || '') : (EX_CATS.indexOf(e.cat) < 0 ? e.cat || '' : '')) : '';
   $('exItem').value = e ? e.item || '' : '';
-  $('exAmount').value = e && e.amount ? Number(e.amount).toLocaleString('ko-KR') : '';
+  $('exAmount').value = e && e.amount ? Math.abs(Number(e.amount)).toLocaleString('ko-KR') : '';
   $('exMemo').value = e ? e.memo || '' : '';
   $('exInfo').textContent = e && e.createdAt ? '입력 ' + new Date(e.createdAt).toLocaleString('ko-KR') + (e.by ? ' · ' + e.by : '') + (e.updatedAt && e.updatedAt !== e.createdAt ? ' · 수정 ' + new Date(e.updatedAt).toLocaleString('ko-KR') : '') : '';
   $('exDelRow').classList.toggle('hidden', !e);
@@ -869,12 +874,13 @@ function saveExpense() {
   if (cat === '기타' && !catText) { notice('분류 이름을 입력해 주세요', '기타를 고르면 분류 이름을 직접 적습니다. 예: 폐백, 피로연'); return; }
   if (!item) { notice('내용을 입력해 주세요', '예: 아펠가모 대관료'); return; }
   if (!amount) { notice('금액을 입력해 주세요'); return; }
+  if (cat === EX_MINUS) amount = -amount;
   var data = { cat: cat, catText: cat === '기타' ? catText : null, item: item, amount: amount, memo: $('exMemo').value.trim() || null,
                updatedAt: firebase.database.ServerValue.TIMESTAMP, updatedBy: _me.email };
   var p;
   if (_exId) p = _db.ref(ROOT + '/data/expenses/' + _exId).update(data);
   else { data.createdAt = firebase.database.ServerValue.TIMESTAMP; data.by = _me.email; p = _db.ref(ROOT + '/data/expenses').push(data); }
-  p.then(function () { closeExpense(); toast(item + ' ' + won(amount) + ' 저장했습니다'); }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
+  p.then(function () { closeExpense(); toast(item + ' ' + (amount < 0 ? '−' + won(-amount) : won(amount)) + ' 저장했습니다'); }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
 }
 function deleteExpense() {
   if (!_exId) return;
