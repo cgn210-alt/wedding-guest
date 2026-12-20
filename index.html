@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -476,6 +476,11 @@
       </div>
       <select id="thSample" class="input" onchange="pickThSample()"></select>
       <textarea id="thMsg" class="input" rows="6" placeholder="보낼 문장"></textarea>
+      <div id="thKakaoPics" class="th-pics hidden">
+        <div class="th-pics-hd">보낼 사진 <small>답례 방법별 샘플에 저장한 사진 · 누르면 선택(여러 장 가능)</small></div>
+        <div class="th-pics-grid" id="thPicGrid"></div>
+        <label class="th-chk"><input type="checkbox" id="thWithText" checked> 문장도 함께 보내기</label>
+      </div>
       <div class="th-send-btns">
         <button type="button" class="btn primary" onclick="sendTh('sms')">문자 보내기</button>
         <button type="button" class="btn th-kakao" onclick="sendTh('kakao')">카톡 보내기</button>
@@ -521,7 +526,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=30"></script>
+<script src="common.js?v=31"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -1742,7 +1747,48 @@ $('thSendKind').addEventListener('click', function (e) {
   _thKind = b.getAttribute('data-v');
   $('thSendKind').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
   fillThSamples();
+  syncThPics();
 });
+// 카톡 사진: 답례 방법별 샘플(data/thankGuide/photos)에 저장한 사진을 처음 필요할 때 한 번 읽어 둠
+var thPhotos = null, _thPicSel = {};
+var G_SEC_LABEL = {}; G_SECS.forEach(function (s) { G_SEC_LABEL[s.id] = s.label; });
+function syncThPics() {
+  var on = _thKind === 'kakao';
+  $('thKakaoPics').classList.toggle('hidden', !on);
+  if (!on) return;
+  if (thPhotos === null) {
+    $('thPicGrid').innerHTML = '<div class="muted">사진 불러오는 중…</div>';
+    thPhotos = {};
+    _db.ref(ROOT + '/data/thankGuide/photos').once('value').then(function (s) { thPhotos = s.val() || {}; renderThPics(); })
+      .catch(function () { thPhotos = null; $('thPicGrid').innerHTML = '<div class="muted">사진을 불러오지 못했습니다.</div>'; });
+    return;
+  }
+  renderThPics();
+}
+function thPicList() {
+  // 카톡 쪽 사진 먼저, 나머지 방법 순서대로
+  var order = ['kakao'].concat(G_SECS.map(function (s) { return s.id; }).filter(function (x) { return x !== 'kakao'; }));
+  var out = [];
+  order.forEach(function (sec) {
+    var p = (thPhotos || {})[sec] || {};
+    Object.keys(p).sort(function (a, b) { return (p[a].at || 0) - (p[b].at || 0); }).forEach(function (k) { out.push({ key: sec + '/' + k, sec: sec, src: p[k].src, cap: p[k].cap || '' }); });
+  });
+  return out;
+}
+function renderThPics() {
+  var list = thPicList();
+  $('thPicGrid').innerHTML = list.length ? list.map(function (p) {
+    return '<button type="button" class="th-pic' + (_thPicSel[p.key] ? ' on' : '') + '" onclick="toggleThPic(\'' + p.key + '\')">' +
+      '<img src="' + esc(p.src) + '" alt=""><span>' + esc(p.cap || G_SEC_LABEL[p.sec] || '') + '</span></button>';
+  }).join('') : '<div class="muted">저장된 사진이 없습니다. <a href="thank-guide.html#kakao">답례 방법별 샘플</a>에서 사진을 올려 주세요.</div>';
+}
+function toggleThPic(key) { if (_thPicSel[key]) delete _thPicSel[key]; else _thPicSel[key] = true; renderThPics(); }
+function dataUrlFile(src, name) {
+  var m = /^data:([^;]+);base64,(.*)$/.exec(src || ''); if (!m) return null;
+  var bin = atob(m[2]), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new File([arr], name, { type: m[1] });
+}
 function fillThSamples() {
   var g = guests[_thId]; if (!g) return;
   var list = guideSamples(_thKind, thGuide);
@@ -1771,7 +1817,9 @@ function sendTh(kind) {
   var g = guests[_thId]; if (!g) return;
   var num = thPhoneNum(), msg = $('thMsg').value.trim(), id = _thId;
   if ((kind === 'sms' || kind === 'call') && !num) { notice('휴대폰 번호가 없습니다', '위 칸에 번호를 넣고 [번호 저장]을 누른 뒤 다시 눌러 주세요.'); return; }
-  if (kind !== 'call' && !msg) { notice('보낼 문장이 없습니다', '문장을 고르거나 직접 써 주세요.'); return; }
+  var pics = kind === 'kakao' ? thPicList().filter(function (p) { return _thPicSel[p.key]; }) : [];
+  var withText = kind !== 'kakao' || !pics.length || $('thWithText').checked;
+  if (kind !== 'call' && withText && !msg) { notice('보낼 문장이 없습니다', '문장을 고르거나 직접 써 주세요.' + (kind === 'kakao' ? '\n사진만 보내려면 "문장도 함께 보내기"를 꺼 주세요.' : '')); return; }
   if (num && phoneFmt(num) !== (g.phone || '')) _db.ref(ROOT + '/data/guests/' + id).update({ phone: phoneFmt(num) });
   var afterAsk = function (step, label) {
     setTimeout(function () {
@@ -1783,6 +1831,26 @@ function sendTh(kind) {
   if (kind === 'sms') {
     location.href = 'sms:' + num + (isIOS() ? '&' : '?') + 'body=' + encodeURIComponent(msg);
     afterAsk('sms', '문자'); return;
+  }
+  // 카톡 + 사진: 공유 창 → 카카오톡 → 친구 검색·선택 화면에서 그분을 고르면 사진(과 문장)이 보내짐
+  if (pics.length) {
+    var files = pics.map(function (p, i) { return dataUrlFile(p.src, '답례사진_' + (i + 1) + '.jpg'); }).filter(Boolean);
+    if (withText) copyThText(msg);
+    var shareData = { files: files };
+    if (withText) shareData.text = msg;
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: files })) {
+      navigator.share(shareData).then(function () {
+        if (withText) toast('문장도 복사해 두었습니다 · 사진만 갔다면 대화방에 붙여 넣어 주세요');
+        afterAsk('kakao', '카톡');
+      }, function (e) { if (e && e.name !== 'AbortError') notice('공유하지 못했습니다', e.message); });
+    } else {
+      // 공유 창에서 사진을 못 보내는 기기: 사진을 내려받고 문장은 복사, 카카오톡을 엶
+      files.forEach(function (f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+      notice('사진을 내려받았습니다', '이 기기에서는 공유 창으로 사진을 바로 보낼 수 없어 사진을 저장했습니다.' + (withText ? ' 문장은 복사해 두었습니다.' : '') + '\n카카오톡에서 대화방을 열고 사진을 첨부해 주세요.');
+      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTimeout(function () { location.href = 'kakaotalk://launch'; }, 400);
+      afterAsk('kakao', '카톡');
+    }
+    return;
   }
   // 카톡: 휴대폰 공유 창에서 카카오톡을 고르면 대화방 선택 → 그분께 바로 보냄
   copyThText(msg);
@@ -1808,7 +1876,9 @@ function openThank(id) {
   fillThankModal();
   $('thMemo').value = g.thankMemo || '';
   $('thPhone').value = g.phone || '';
-  $('thSendNote').textContent = '문자: 문자 앱에 문장이 채워져 열립니다 · 카톡: 공유 창에서 카카오톡 → 대화방을 고르면 보내집니다(안 되면 문장을 복사해 두고 카카오톡을 엶) · 전화: 바로 전화가 걸립니다. 보낸 뒤 [기록]을 누르면 답례 진행에 체크됩니다.';
+  _thPicSel = {}; thPhotos = null; $('thWithText').checked = true;   // 열 때마다 사진 목록을 새로 읽음(선택은 비움)
+  syncThPics();
+  $('thSendNote').textContent = '문자: 문자 앱에 문장이 채워져 열립니다 · 카톡: 문장·사진을 고른 뒤 누르면 공유 창이 열리고, 카카오톡을 고르면 친구 검색 화면에서 그분을 찾아 보냅니다(안 되면 문장 복사·사진 저장 후 카카오톡을 엶) · 전화: 바로 전화가 걸립니다. 보낸 뒤 [기록]을 누르면 답례 진행에 체크됩니다.';
   fillThSamples();
   $('thBg').classList.remove('hidden');
   openLayer('thank', function () { $('thBg').classList.add('hidden'); _thId = null; });
