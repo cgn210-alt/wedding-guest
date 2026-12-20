@@ -376,3 +376,29 @@ body:not(.staff) .staff-only { display: none !important; }
 .tabs button { margin: 0 2px; }
 .acct-tabs button small { display: block; font-size: 11.5px; font-weight: 700; color: var(--sub); }
 .acct-tabs button.on small { color: var(--accent); }
+
+/* 답례 단계 기록 */
+.th-find { display: flex; gap: 6px; margin-top: 8px; }
+.th-find .input:first-child { flex: 1 1 55%; min-width: 0; }
+.th-find select { flex: 1 1 45%; min-width: 0; }
+.th-state { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.th-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.th-chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.th-chip small { font-weight: 600; font-size: 10.5px; }
+.th-chip.on { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.th-doing { flex-shrink: 0; margin-left: auto; text-align: center; font-size: 13px; font-weight: 800; border-radius: 10px; padding: 7px 10px; white-space: nowrap; color: #b45309; background: #fef3c7; }
+.th-doing small { display: block; font-size: 11px; font-weight: 600; }
+.th-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.th-checks button { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 8px; text-align: left; }
+.th-checks button b { display: block; font-size: 14px; color: var(--text); }
+.th-checks button small { display: block; font-size: 11.5px; color: var(--sub); font-weight: 600; }
+.th-checks button.on { border-color: var(--ok); background: var(--ok-soft); }
+.th-checks button.on b { color: var(--ok); }
+.th-log { list-style: none; margin: 6px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.th-log li { padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.th-log li span { color: var(--sub); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.th-log li small { color: var(--sub); }
+.th-log.small { max-height: 160px; }
+.th-log.small li { cursor: default; font-size: 12.5px; padding: 5px 2px; }
+.th-kpis { margin-top: 4px; }
+.tbl.th-wide th, .tbl.th-wide td { white-space: nowrap; }@media (max-width: 520px) { .th-find { flex-direction: column; } .th-find .input, .th-find select { flex: none; width: 100%; } }

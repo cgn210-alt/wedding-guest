@@ -115,6 +115,27 @@ var THANK_CATS = [
   { id: 'sent', label: '현금만 전달', desc: '식장에 오지 않고(식사 안 함) 봉투만 전해 주신 분' }
 ];
 var THANK_METHODS = ['문자', '전화', '선물', '직접 인사', '기타'];
+// 답례 단계: 보낼 때마다 체크(날짜·보낸 사람 기록), 다 끝나면 '답례 완료'를 따로 누름
+// 기록: thanks/{단계} = {at, by}, thankLog/{key} = {step, on, at, by} (step: 단계 id 또는 done)
+var THANK_STEPS = [
+  { id: 'sms', label: '문자' }, { id: 'kakao', label: '카톡' }, { id: 'call', label: '전화' },
+  { id: 'meet', label: '직접 인사' }, { id: 'gift', label: '답례품·선물' }, { id: 'meal', label: '식사 대접' }
+];
+var THANK_LEGACY = { '문자': 'sms', '전화': 'call', '선물': 'gift', '직접 인사': 'meet' };
+function thStepLabel(id) { if (id === 'done') return '답례 완료'; for (var i = 0; i < THANK_STEPS.length; i++) if (THANK_STEPS[i].id === id) return THANK_STEPS[i].label; return id; }
+// 체크된 단계 {id: {at, by}} (예전 방식 기록 thankMethod 도 단계로 읽음)
+function thSteps(g) {
+  var s = {}, t = g.thanks || {};
+  THANK_STEPS.forEach(function (x) { if (t[x.id] && t[x.id].at) s[x.id] = t[x.id]; });
+  if (!g.thanks && g.thankMethod) String(g.thankMethod).split(/\s*·\s*/).forEach(function (m) {
+    var id = THANK_LEGACY[m]; if (id && !s[id]) s[id] = { at: g.thankedAt || 0, by: g.thankBy || '' };
+  });
+  return s;
+}
+// 답례 상태: todo 남음 / doing 진행 중(체크는 했고 완료 전) / done 완료
+function thStatus(g) { return g.thankedAt ? 'done' : (Object.keys(thSteps(g)).length ? 'doing' : 'todo'); }
+function whoShort(email) { return String(email || '').split('@')[0]; }
+function mdDate(ts) { if (!ts) return ''; var d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate(); }
 function thankCat(g) {
   var c = cashGift(g), b = bankGift(g);
   if (g.visited && b > 0) return 'both';
@@ -145,6 +166,7 @@ function thSort(a, b) {
 function giftBreak(g) {
   var p = [];
   if (cashGift(g)) p.push('현장 ' + manwon(cashGift(g)));
+  if (sentGift(g)) p.push('현금 전달 ' + manwon(sentGift(g)));
   if (bankGift(g)) p.push(acctLabel(g.bankAcct) + ' ' + manwon(bankGift(g)));
   return p.join(' · ');
 }
@@ -157,15 +179,16 @@ function exportThanksCsv() {
   var catOrder = THANK_CATS.map(function (c) { return c.id; });
   var arr = thTargets().sort(function (a, b) { return catOrder.indexOf(thankCat(a)) - catOrder.indexOf(thankCat(b)) || thSort(a, b); });
   function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  var lines = [['분류', '이름', '그룹', '휴대폰', '메모', '식장 방문', '현장 축의금', '계좌 입금액', '받은 계좌', '축의금 합계', '식권', '참석 회신', '답례', '답례 방법', '답례 날짜', '답례 메모'].join(',')];
+  var lines = [['분류', '이름', '그룹', '휴대폰', '메모', '식장 방문', '현장 축의금', '현금 전달', '계좌 입금액', '받은 계좌', '축의금 합계', '식권', '참석 회신', '답례 상태'].concat(THANK_STEPS.map(function (x) { return x.label; })).concat(['답례 완료 날짜', '답례 메모']).join(',')];
   arr.forEach(function (g) {
     var r = rsvpOf(g);
     lines.push([
       thankCatLabel(thankCat(g)), g.name, groupName(g.groupId), g.phone || '', g.memo || '', g.visited ? 'O' : '',
-      cashGift(g) || '', bankGift(g) || '', bankGift(g) ? acctFull(g.bankAcct) : '', totalGift(g) || '',
+      cashGift(g) || '', sentGift(g) || '', bankGift(g) || '', bankGift(g) ? acctFull(g.bankAcct) : '', totalGift(g) || '',
       g.visited ? (Number(g.tickets) || 0) : '', r ? (r.answer === 'yes' ? '참석 ' + r.count + '명' : '불참') : '',
-      g.thankedAt ? '완료' : '남음', g.thankMethod || '', g.thankedAt ? new Date(g.thankedAt).toLocaleDateString('ko-KR') : '', g.thankMemo || ''
-    ].map(cell).join(','));
+      { todo: '남음', doing: '진행 중', done: '완료' }[thStatus(g)]
+    ].concat(THANK_STEPS.map(function (x) { var s = thSteps(g)[x.id]; return s ? (s.at ? new Date(s.at).toLocaleDateString('ko-KR') : 'O') : ''; }))
+     .concat([g.thankedAt ? new Date(g.thankedAt).toLocaleDateString('ko-KR') : '', g.thankMemo || '']).map(cell).join(','));
   });
   var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   var a = document.createElement('a'), d = new Date();
