@@ -7,7 +7,7 @@
 <title>답례 방법별 샘플</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 <style>
   .g-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -103,59 +103,13 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=29"></script>
+<script src="common.js?v=30"></script>
 <script>
 /* 답례 방법별 샘플: 문장·사진·준비 내용
    저장: data/thankGuide/sec/{방법} = {intro, note, samples:{id:{title,text,order}}, updatedAt, updatedBy}
          data/thankGuide/photos/{방법}/{id} = {src(줄인 JPEG), cap, at, by}
    아직 저장한 적 없는 방법은 아래 기본 샘플을 보여 주고, 처음 고칠 때 기본 샘플째 저장 */
-var G_SECS = [
-  { id: 'sms', label: '문자' }, { id: 'kakao', label: '카톡' }, { id: 'call', label: '전화' },
-  { id: 'gift', label: '답례품·선물' }, { id: 'meal', label: '식사 대접' }
-];
-var SIGN = '주웅현 · 서정숙 드림';
-var G_DEFAULT = {
-  sms: {
-    intro: '예식 뒤 일주일 안에 보내는 것을 기준으로 합니다.\n- ○○○ 자리에 이름을 넣고, 방문하신 분과 계좌로 마음 전해 주신 분은 문장을 나눠 씁니다.\n- 단체 문자보다 한 분씩 보내는 것을 권합니다.\n- 보낸 뒤 답례 탭에서 그분의 [문자]를 눌러 기록합니다.',
-    note: '',
-    samples: [
-      { title: '방문해 주신 분께 (혼주 명의)', text: '○○○ 님, 바쁘신 가운데 저희 아들 찬혁이와 규리의 결혼식에 귀한 걸음 해 주시고 따뜻한 마음까지 전해 주셔서 진심으로 감사드립니다.\n보내 주신 축복을 기억하며 두 사람이 믿음 안에서 서로 아끼는 가정을 이루어 가도록 곁에서 기도하겠습니다.\n늘 건강하시고 평안하시기를 바랍니다.\n' + SIGN },
-      { title: '계좌·인편으로 마음 전해 주신 분께', text: '○○○ 님, 직접 오시기 어려우신 중에도 찬혁이와 규리의 결혼을 축하하며 마음을 보내 주셔서 깊이 감사드립니다.\n보내 주신 사랑에 힘입어 두 사람이 행복한 가정을 꾸려 가도록 잘 돕겠습니다.\n가정에 늘 평안이 함께하시기를 바랍니다.\n' + SIGN },
-      { title: '짧은 감사 (가까운 분께)', text: '○○○ 님, 찬혁이·규리 결혼식에 함께해 주셔서 정말 고맙습니다. 보내 주신 마음 오래 기억하겠습니다. 곧 따로 인사드리겠습니다.\n' + SIGN }
-    ]
-  },
-  kakao: {
-    intro: '카톡은 문자와 같은 문장에 웨딩 사진 한 장을 함께 보내는 것을 기준으로 합니다.\n- 아래 "사진"에 보낼 사진을 올려 두고, 휴대폰에서 길게 눌러 저장한 뒤 함께 보냅니다.\n- 보낸 뒤 답례 탭에서 [카톡]을 눌러 기록합니다.',
-    note: '',
-    samples: [
-      { title: '사진과 함께 보내는 감사 인사', text: '○○○ 님, 안녕하세요.\n찬혁이와 규리 결혼식에 함께해 주시고 축하해 주셔서 진심으로 감사드립니다.\n덕분에 두 사람이 기쁘고 감사한 마음으로 새 출발을 했습니다. 예식 사진 한 장 함께 보내 드립니다.\n받은 사랑 잊지 않고 잘 살아가도록 늘 기도하겠습니다.\n' + SIGN },
-      { title: '신랑·신부 명의', text: '○○○ 님, 저희 결혼식에 와 주셔서(마음 전해 주셔서) 정말 감사합니다.\n보내 주신 축하와 사랑을 기억하며 서로 아끼고 섬기는 가정을 이루겠습니다.\n찬혁 · 규리 드림' }
-    ]
-  },
-  call: {
-    intro: '전화는 가까운 어른·친척, 특별히 마음 써 주신 분께 드립니다.\n순서: ① 인사와 감사 → ② 예식 소식(두 사람 근황, 신혼여행 등) → ③ 다시 감사와 안부 → ④ 따로 찾아뵙거나 식사 약속(필요하면)\n- 통화가 안 되면 문자를 남기고, 통화한 뒤 답례 탭에서 [전화]를 눌러 기록합니다.',
-    note: '',
-    samples: [
-      { title: '통화 인사말 예', text: '안녕하세요, 찬혁이 아빠(엄마)입니다. 이번에 찬혁이 결혼식에 와 주시고 마음까지 보내 주셔서 꼭 직접 인사드리고 싶어서 전화드렸습니다.\n덕분에 예식 잘 마쳤고, 두 사람도 감사한 마음으로 지내고 있습니다.\n늘 건강하시고, 조만간 한번 찾아뵙겠습니다. 정말 감사합니다.' }
-    ]
-  },
-  gift: {
-    intro: '답례품은 모든 분께 같은 품목·같은 카드로 드리는 것을 기준으로 합니다.\n- 아래 "사진"에 답례품과 포장, 동봉 카드 사진을 올려 둡니다.\n- "준비 내용"에 품목·가격·업체·발송 방법을 적어 두면 누가 보내도 같게 보낼 수 있습니다.\n- 보내거나 전해 드린 뒤 답례 탭에서 [답례품·선물]을 눌러 기록합니다.',
-    note: '품목:\n1개 가격:\n주문처(업체·연락처):\n포장·동봉 카드:\n전달 방법: 직접 전달 / 택배(주소 확인 후) / 모바일 선물\n주문 수량·주문일:',
-    samples: [
-      { title: '동봉 카드 문구', text: '저희 두 사람의 새 출발을 축복해 주셔서 감사합니다.\n받은 사랑을 기억하며 서로 아끼고 섬기는 가정을 이루겠습니다.\n작은 정성이지만 감사의 마음을 담아 드립니다.\n찬혁 · 규리 드림' },
-      { title: '모바일 선물 보낼 때 메시지', text: '○○○ 님, 결혼식에 보내 주신 마음에 감사드리며 작은 선물 보내 드립니다. 맛있게 드시고 늘 건강하세요.\n' + SIGN }
-    ]
-  },
-  meal: {
-    intro: '식사 대접은 함께 섬겨 주신 분(예식 도우미, 축가·반주, 공동체 등)이나 가까운 분들께 따로 자리를 마련할 때 씁니다.\n- 아래 "준비 내용"에 대상·날짜·장소·인원을 적어 두고, 초대 문장으로 연락합니다.\n- 식사를 대접한 뒤 답례 탭에서 그분들의 [식사 대접]을 눌러 기록합니다.',
-    note: '대상:\n날짜·시간:\n장소(예약자·연락처):\n인원:\n1인 예산:\n준비물(감사 카드·선물 등):',
-    samples: [
-      { title: '식사 초대 문자', text: '○○○ 님, 찬혁이 결혼식에 함께해 주셔서 감사드립니다. 감사한 마음을 담아 식사 한번 대접하고 싶습니다.\n○월 ○일(○) ○시, ○○○(장소)에서 뵈면 좋겠는데 시간 괜찮으신지 알려 주세요.\n' + SIGN },
-      { title: '식사 자리 인사 말씀 예', text: '바쁘신 중에 와 주셔서 감사합니다. 결혼식 날 여러분이 함께 섬겨 주시고 축하해 주셔서 두 사람이 기쁘게 새 출발을 할 수 있었습니다. 오늘은 감사한 마음으로 편하게 드시고 가시면 좋겠습니다.' }
-    ]
-  }
-};
+// 방법 목록(G_SECS)과 기본 샘플(G_DEFAULT)은 common.js 에 있음 (답례 탭 바로 보내기와 함께 씀)
 var _gSec = (location.hash || '').slice(1) || 'sms';
 var gData = {}, gPhotos = {}, _sId = null, _tKey = null, _pId = null;
 if (!G_SECS.some(function (s) { return s.id === _gSec; })) _gSec = 'sms';

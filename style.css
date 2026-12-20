@@ -404,3 +404,14 @@ body:not(.staff) .staff-only { display: none !important; }
 .tbl.th-wide th, .tbl.th-wide td { white-space: nowrap; }@media (max-width: 520px) { .th-find { flex-direction: column; } .th-find .input, .th-find select { flex: none; width: 100%; } }
 .th-guide-link { text-decoration: none; margin-bottom: 12px; white-space: normal; line-height: 1.4; }
 .th-guide-link small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--sub); }
+
+/* 답례 바로 보내기 */
+.th-send { background: #fdf8f6; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.th-phone-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.th-phone-row .input { flex: 1; min-width: 0; }
+.th-send-kind { margin-bottom: 8px; }
+.th-send #thSample { margin-bottom: 8px; }
+.th-send textarea { line-height: 1.6; resize: vertical; font-size: 14px; }
+.th-send-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.th-send-btns .btn { padding: 11px 4px; font-size: 13.5px; }
+.btn.th-kakao { background: #fee500; border-color: #fee500; color: #191919; }
