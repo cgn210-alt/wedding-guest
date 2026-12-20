@@ -402,3 +402,5 @@ body:not(.staff) .staff-only { display: none !important; }
 .th-log.small li { cursor: default; font-size: 12.5px; padding: 5px 2px; }
 .th-kpis { margin-top: 4px; }
 .tbl.th-wide th, .tbl.th-wide td { white-space: nowrap; }@media (max-width: 520px) { .th-find { flex-direction: column; } .th-find .input, .th-find select { flex: none; width: 100%; } }
+.th-guide-link { text-decoration: none; margin-bottom: 12px; white-space: normal; line-height: 1.4; }
+.th-guide-link small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--sub); }
