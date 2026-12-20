@@ -482,3 +482,7 @@ body:not(.staff) .staff-only { display: none !important; }
   .sa-leg li { grid-template-columns: 12px 1fr auto 46px; }
   .sa-leg .ct { display: none; }
 }
+/* 정산 숫자 칸 한 줄 (글자 크기는 fitOneLine 이 맞춤) */
+#stlTop .st-box span, #stlTop .st-box b, #stlTop .st-box em,
+.sa-gauge span, .sa-gauge b, .sa-gauge em,
+.sa-kpi span, .sa-kpi b, .sa-kpi em { white-space: nowrap; overflow: hidden; overflow-wrap: normal; word-break: normal; }

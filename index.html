@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -539,7 +539,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=33"></script>
+<script src="common.js?v=34"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -633,6 +633,7 @@ function startApp() {
 /* ---------- 탭 ---------- */
 // fromBack: 뒤로 가기로 돌아온 경우에는 방문 기록을 새로 쌓지 않음
 function setTab(t, fromBack) {
+  if (t === 'settle') setTimeout(fitOneLine, 30);
   if (!_isAdmin && ['stats', 'settle', 'thanks', 'set'].indexOf(t) >= 0) t = 'now';   // 접수 담당자는 통계·답례·설정 대신 현황
   if (!fromBack && t !== _tab) history.pushState({ tab: t }, '');
   _tab = t;
@@ -985,16 +986,29 @@ function renderSettleAnalysis() {
     k('식권 1장당 식대', a.mealUnit ? won(a.mealUnit) : '-', '식대 ÷ 식권 ' + a.tickets + '장') +
     k('식권 1장당 전체 비용', a.costPerTicket ? won(a.costPerTicket) : '-', '결혼식 비용 ÷ 식권') +
     k('방문 1명당 축의금', a.visited ? won(Math.round((a.t.cash) / a.visited)) : '-', '현장 봉투 ÷ 방문 ' + a.visited + '명') +
-    k('비용 채우는 데 필요한 건수', a.breakEven ? a.breakEven + '건' : '-', '평균 축의금 기준 · 실제 ' + a.n + '건') +
+    k('비용 채우는 데 필요한 건수', a.breakEven ? a.breakEven + '건' : '-', '평균 기준 · 실제 ' + a.n + '건') +
     k('1건당 남는 금액', a.n ? won(Math.round(a.diff / a.n)) : '-', '남는 금액 ÷ 축의금 건수');
   $('saIn').innerHTML = saStack(a.inParts, a.gift, SA_IN_COLORS);
   $('saOut').innerHTML = saStack(a.outParts, a.gross, SA_OUT_COLORS) +
     (a.minusParts.length ? '<ul class="sa-leg minus">' + a.minusParts.map(function (p) { return '<li><span class="dot" style="background:#16a34a"></span><span class="nm">' + esc(p.name) + '</span><span class="ct">' + p.n + '건</span><b>' + numW(p.sum) + '</b><em>−' + pct(-p.sum, a.gross) + '</em></li>'; }).join('') +
       '<li class="tot"><span class="dot" style="background:transparent"></span><span class="nm">지출 합계</span><span class="ct"></span><b>' + numW(a.ex) + '</b><em></em></li></ul>' : '');
 }
+// 정산 숫자 칸: 줄바꿈 없이 한 줄로, 칸보다 길면 글자를 조금씩 줄임
+var FIT_SEL = '#stlTop .st-box span, #stlTop .st-box b, #stlTop .st-box em, .sa-gauge span, .sa-gauge b, .sa-gauge em, .sa-kpi span, .sa-kpi b, .sa-kpi em';
+function fitOneLine() {
+  if (!$('tab-settle') || $('tab-settle').classList.contains('hidden')) return;
+  document.querySelectorAll(FIT_SEL).forEach(function (el) {
+    el.style.fontSize = '';
+    var fs = parseFloat(getComputedStyle(el).fontSize), min = Math.max(9, fs * 0.62);
+    while (el.scrollWidth > el.clientWidth + 0.5 && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+  });
+}
+var _fitT = null;
+window.addEventListener('resize', function () { clearTimeout(_fitT); _fitT = setTimeout(fitOneLine, 120); });
 function renderSettle() {
   if (!$('stlTop')) return;
   renderSettleAnalysis();
+  setTimeout(fitOneLine, 0);
   var t = calcTotals(), groupsEx = exGroups();
   var exSum = groupsEx.reduce(function (s, g) { return s + g.sum; }, 0), exN = exArr().length;
   var diff = t.gift - exSum;
