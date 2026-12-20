@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -294,14 +294,10 @@
     </div>
     <div class="card hidden" id="adminCard">
       <h2>관리자</h2>
-      <p class="muted" style="margin-bottom:12px; line-height:1.5">앱 제목, 축의금 빠른 버튼, 그룹, 접수 담당자 계정, 자료 내보내기는 관리자 페이지에서 합니다.</p>
+      <p class="muted" style="margin-bottom:12px; line-height:1.5">앱 제목, 축의금 빠른 버튼, 그룹, 승인 계정, 자료 내보내기는 관리자 페이지에서 합니다.</p>
       <a class="btn primary block" href="admin.html" style="text-decoration:none">관리자 페이지 열기</a>
     </div>
-    <div class="card">
-      <h2>접수 담당자 화면 미리보기</h2>
-      <p class="muted" style="margin-bottom:12px; line-height:1.5">마스터가 아닌 접수 담당자로 로그인했을 때 보이는 화면으로 바꿔 봅니다. 위쪽 띠의 [관리자 화면으로]를 누르면 돌아옵니다. 미리보기 중에도 접수·저장은 실제로 됩니다.</p>
-      <button class="btn block" onclick="setPreview(true)">접수 담당자 화면으로 보기</button>
-    </div>
+
     <button class="btn block" onclick="firebase.auth().signOut()">로그아웃</button>
   </div>
 
@@ -506,7 +502,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=26"></script>
+<script src="common.js?v=27"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -522,13 +518,12 @@ var _fStatusAll = $('fStatus').innerHTML;   // 관리자용 전체 상태 목록
 document.querySelectorAll('select.input').forEach(prettySelect);
 history.replaceState({ tab: 'recv' }, '');
 
-/* ---------- 권한: 관리자(마스터 + 관리자 페이지에서 지정한 계정) / 접수 담당자 ----------
-   접수 담당자는 축의금을 입력만 하고 합계·통계·다른 분 금액·계좌 입금·답례·설정은 보지 않음 (화면에서 숨김)
-   지정 목록: settings/admins/{emailKey}: true (마스터만 저장, 허용된 계정은 읽기 가능) */
+/* ---------- 권한: 마스터가 승인한 구글 계정(allowed)은 모두 전체 화면 ----------
+   (예전의 접수 담당자 제한 화면은 쓰지 않음. 이 화면은 승인된 계정만 열 수 있음) */
 var _isAdmin = false, _roleReady = false;
-// 미리보기: 마스터·관리자가 접수 담당자 화면을 그대로 써 보는 모드 (이 브라우저 창에서만, 닫으면 풀림)
-var _preview = sessionStorage.getItem('wgPreviewStaff') === '1';
-function realAdmin() { return _isMaster || !!(settings && settings.admins && settings.admins[emailKey(_me.email)]); }
+var _preview = false;
+try { sessionStorage.removeItem('wgPreviewStaff'); } catch (e) {}
+function realAdmin() { return true; }
 function applyRole() {
   var real = realAdmin();
   var a = real && !_preview;
@@ -536,7 +531,7 @@ function applyRole() {
   _isAdmin = a; _roleReady = true;
   document.body.classList.toggle('staff', !a);
   $('previewBar').classList.toggle('hidden', !(real && _preview));
-  $('meRole').textContent = _isMaster ? '마스터' : (real ? '관리자' : '접수 담당자');
+  $('meRole').textContent = _isMaster ? '마스터' : '승인된 계정';
   if (!changed) return;
   var fv = $('fStatus').value;
   $('fStatus').innerHTML = _fStatusAll;
@@ -560,13 +555,12 @@ function startApp() {
   _loaded = { groups: false, guests: false };
   listen(ROOT + '/data/meta/updatedAt', function (s) { if (s.val()) cgnUpdated(s.val()); });
   $('meInfo').textContent = _me.email;
-  $('meRole').textContent = _isMaster ? '마스터' : '접수 담당자';
+  $('meRole').textContent = _isMaster ? '마스터' : '승인된 계정';
   $('meAv').textContent = String(_me.email || '?').charAt(0).toUpperCase();
   $('meInfo2').textContent = _me.email;
   $('meAv2').textContent = $('meAv').textContent;
   $('adminCard').classList.toggle('hidden', !_isMaster);
-  // 설정을 읽기 전에는 마스터만 관리자로 보고, 나머지는 접수 담당자 화면으로 시작
-  _roleReady = false; _isAdmin = _isMaster && !_preview;
+  _roleReady = false; _isAdmin = true;
   document.body.classList.toggle('staff', !_isAdmin);
   applyGroupOrderOnce();
   listen(ROOT + '/settings', function (s) {
