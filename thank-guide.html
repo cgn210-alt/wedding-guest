@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>답례 방법별 샘플</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
+<link rel="stylesheet" href="style.css?v=28">
+<script src="https://cgn210-alt.github.io/updated.js"></script>
+<style>
+  .g-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .g-tabs button { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 2px; font-size: 13px; font-weight: 700; color: var(--sub); line-height: 1.3; }
+  .g-tabs button small { display: block; font-size: 11px; font-weight: 600; }
+  .g-tabs button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+  .g-sec-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .g-sec-hd h2 { margin: 0 !important; }
+  .g-intro { white-space: pre-wrap; line-height: 1.7; font-size: 14px; color: var(--text); }
+  .g-default { display: inline-block; font-size: 11.5px; font-weight: 700; color: #b45309; background: #fef3c7; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+  .g-sample { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; background: #fffdfc; }
+  .g-sample .t { font-size: 13px; font-weight: 800; color: var(--accent-dark); margin-bottom: 6px; }
+  .g-sample .x { white-space: pre-wrap; line-height: 1.75; font-size: 14.5px; }
+  .g-sample .acts { display: flex; gap: 6px; margin-top: 10px; }
+  .g-sample .acts .btn { flex: 1; }
+  .g-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-photo { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #faf7f5; cursor: pointer; }
+  .g-photo img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+  .g-photo span { display: block; font-size: 12px; padding: 5px 7px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-add-photo { border: 1.5px dashed var(--line); border-radius: 12px; aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--accent-dark); font-weight: 700; font-size: 13px; cursor: pointer; background: #fdfafa; text-align: center; }
+  .g-view img { width: 100%; border-radius: 14px; display: block; }
+  .g-back { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--accent-dark); text-decoration: none; }
+  textarea.input { min-height: 150px; line-height: 1.6; resize: vertical; }
+  @media (max-width: 420px) { .g-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<div id="setupScreen" class="center-box hidden"><h1>설정이 필요합니다</h1><p>firebase-config.js 를 확인해 주세요.</p></div>
+<div id="loginScreen" class="center-box hidden">
+  <h1>답례 방법별 샘플</h1>
+  <p>승인된 구글 계정으로 로그인한 분만<br>볼 수 있습니다.</p>
+  <div id="inappNotice" class="notice hidden">카카오톡 등 앱 안의 브라우저에서는 구글 로그인이 되지 않습니다.<br>오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.</div>
+  <button class="btn primary block" onclick="signIn()">구글 계정으로 로그인</button>
+</div>
+<div id="deniedScreen" class="center-box hidden">
+  <h1>접근 권한이 없습니다</h1>
+  <p><b id="deniedEmail"></b><br>이 계정은 아직 승인되지 않았습니다.</p>
+  <button class="btn block" onclick="firebase.auth().signOut()">다른 계정으로 로그인</button>
+</div>
+
+<div id="appScreen" class="hidden">
+  <header class="top">
+    <div class="in">
+      <div class="script" style="font-size:22px; line-height:1; margin-bottom:2px">Thank you</div>
+      <h1>답례 방법별 샘플</h1>
+      <a class="g-back" href="index.html?tab=thanks">‹ 답례 탭으로 돌아가기</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="card">
+      <div class="muted" style="line-height:1.6; margin-bottom:12px">모든 분께 같은 방식으로 답례하기 위한 기준 문장·사진·준비 내용입니다. 문장은 [복사]해서 문자·카톡에 붙여 넣고 ○○○ 자리에 이름을 넣어 보내세요. 고친 내용은 승인된 계정 모두에게 똑같이 보입니다.</div>
+      <div class="g-tabs" id="gTabs"></div>
+    </div>
+    <div id="gBody"></div>
+    <div id="cgn-updated"></div>
+  </div>
+</div>
+
+<!-- 문장 고치기 -->
+<div id="sBg" class="modal-bg hidden" onclick="if(event.target===this)closeS()">
+  <div class="modal">
+    <h3 id="sTitle">문장</h3>
+    <div class="field"><label>제목 <small>예: 방문해 주신 분께 (혼주 명의)</small></label><input id="sName" class="input" autocomplete="off"></div>
+    <div class="field"><label>내용</label><textarea id="sText" class="input"></textarea></div>
+    <div class="modal-actions"><button class="btn" onclick="closeS()">닫기</button><button class="btn primary" onclick="saveS()">저장</button></div>
+    <div class="modal-actions sub" id="sDelRow"><button class="btn danger" onclick="delS()">이 문장 삭제</button></div>
+  </div>
+</div>
+<!-- 안내·준비 내용 고치기 -->
+<div id="tBg" class="modal-bg hidden" onclick="if(event.target===this)closeT()">
+  <div class="modal">
+    <h3 id="tTitle"></h3>
+    <div class="field"><textarea id="tText" class="input" style="min-height:220px"></textarea></div>
+    <div class="modal-actions"><button class="btn" onclick="closeT()">닫기</button><button class="btn primary" onclick="saveT()">저장</button></div>
+  </div>
+</div>
+<!-- 사진 보기 -->
+<div id="pBg" class="modal-bg hidden" onclick="if(event.target===this)closeP()">
+  <div class="modal g-view">
+    <img id="pImg" alt="">
+    <div class="field" style="margin-top:12px"><label>사진 설명</label><input id="pCap" class="input" autocomplete="off"></div>
+    <div class="muted" id="pInfo"></div>
+    <div class="modal-actions"><button class="btn" onclick="closeP()">닫기</button><button class="btn primary" onclick="saveP()">설명 저장</button></div>
+    <div class="modal-actions sub"><button class="btn danger" onclick="delP()">이 사진 삭제</button></div>
+  </div>
+</div>
+<input type="file" id="pFile" accept="image/*" multiple class="hidden" onchange="addPhotos(this.files)">
+
+<div class="toast" id="toast"></div>
+
+<script src="firebase-config.js?v=2"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="common.js?v=28"></script>
+<script>
+/* 답례 방법별 샘플: 문장·사진·준비 내용
+   저장: data/thankGuide/sec/{방법} = {intro, note, samples:{id:{title,text,order}}, updatedAt, updatedBy}
+         data/thankGuide/photos/{방법}/{id} = {src(줄인 JPEG), cap, at, by}
+   아직 저장한 적 없는 방법은 아래 기본 샘플을 보여 주고, 처음 고칠 때 기본 샘플째 저장 */
+var G_SECS = [
+  { id: 'sms', label: '문자' }, { id: 'kakao', label: '카톡' }, { id: 'call', label: '전화' },
+  { id: 'gift', label: '답례품·선물' }, { id: 'meal', label: '식사 대접' }
+];
+var SIGN = '주웅현 · 서정숙 드림';
+var G_DEFAULT = {
+  sms: {
+    intro: '예식 뒤 일주일 안에 보내는 것을 기준으로 합니다.\n- ○○○ 자리에 이름을 넣고, 방문하신 분과 계좌로 마음 전해 주신 분은 문장을 나눠 씁니다.\n- 단체 문자보다 한 분씩 보내는 것을 권합니다.\n- 보낸 뒤 답례 탭에서 그분의 [문자]를 눌러 기록합니다.',
+    note: '',
+    samples: [
+      { title: '방문해 주신 분께 (혼주 명의)', text: '○○○ 님, 바쁘신 가운데 저희 아들 찬혁이와 규리의 결혼식에 귀한 걸음 해 주시고 따뜻한 마음까지 전해 주셔서 진심으로 감사드립니다.\n보내 주신 축복을 기억하며 두 사람이 믿음 안에서 서로 아끼는 가정을 이루어 가도록 곁에서 기도하겠습니다.\n늘 건강하시고 평안하시기를 바랍니다.\n' + SIGN },
+      { title: '계좌·인편으로 마음 전해 주신 분께', text: '○○○ 님, 직접 오시기 어려우신 중에도 찬혁이와 규리의 결혼을 축하하며 마음을 보내 주셔서 깊이 감사드립니다.\n보내 주신 사랑에 힘입어 두 사람이 행복한 가정을 꾸려 가도록 잘 돕겠습니다.\n가정에 늘 평안이 함께하시기를 바랍니다.\n' + SIGN },
+      { title: '짧은 감사 (가까운 분께)', text: '○○○ 님, 찬혁이·규리 결혼식에 함께해 주셔서 정말 고맙습니다. 보내 주신 마음 오래 기억하겠습니다. 곧 따로 인사드리겠습니다.\n' + SIGN }
+    ]
+  },
+  kakao: {
+    intro: '카톡은 문자와 같은 문장에 웨딩 사진 한 장을 함께 보내는 것을 기준으로 합니다.\n- 아래 "사진"에 보낼 사진을 올려 두고, 휴대폰에서 길게 눌러 저장한 뒤 함께 보냅니다.\n- 보낸 뒤 답례 탭에서 [카톡]을 눌러 기록합니다.',
+    note: '',
+    samples: [
+      { title: '사진과 함께 보내는 감사 인사', text: '○○○ 님, 안녕하세요.\n찬혁이와 규리 결혼식에 함께해 주시고 축하해 주셔서 진심으로 감사드립니다.\n덕분에 두 사람이 기쁘고 감사한 마음으로 새 출발을 했습니다. 예식 사진 한 장 함께 보내 드립니다.\n받은 사랑 잊지 않고 잘 살아가도록 늘 기도하겠습니다.\n' + SIGN },
+      { title: '신랑·신부 명의', text: '○○○ 님, 저희 결혼식에 와 주셔서(마음 전해 주셔서) 정말 감사합니다.\n보내 주신 축하와 사랑을 기억하며 서로 아끼고 섬기는 가정을 이루겠습니다.\n찬혁 · 규리 드림' }
+    ]
+  },
+  call: {
+    intro: '전화는 가까운 어른·친척, 특별히 마음 써 주신 분께 드립니다.\n순서: ① 인사와 감사 → ② 예식 소식(두 사람 근황, 신혼여행 등) → ③ 다시 감사와 안부 → ④ 따로 찾아뵙거나 식사 약속(필요하면)\n- 통화가 안 되면 문자를 남기고, 통화한 뒤 답례 탭에서 [전화]를 눌러 기록합니다.',
+    note: '',
+    samples: [
+      { title: '통화 인사말 예', text: '안녕하세요, 찬혁이 아빠(엄마)입니다. 이번에 찬혁이 결혼식에 와 주시고 마음까지 보내 주셔서 꼭 직접 인사드리고 싶어서 전화드렸습니다.\n덕분에 예식 잘 마쳤고, 두 사람도 감사한 마음으로 지내고 있습니다.\n늘 건강하시고, 조만간 한번 찾아뵙겠습니다. 정말 감사합니다.' }
+    ]
+  },
+  gift: {
+    intro: '답례품은 모든 분께 같은 품목·같은 카드로 드리는 것을 기준으로 합니다.\n- 아래 "사진"에 답례품과 포장, 동봉 카드 사진을 올려 둡니다.\n- "준비 내용"에 품목·가격·업체·발송 방법을 적어 두면 누가 보내도 같게 보낼 수 있습니다.\n- 보내거나 전해 드린 뒤 답례 탭에서 [답례품·선물]을 눌러 기록합니다.',
+    note: '품목:\n1개 가격:\n주문처(업체·연락처):\n포장·동봉 카드:\n전달 방법: 직접 전달 / 택배(주소 확인 후) / 모바일 선물\n주문 수량·주문일:',
+    samples: [
+      { title: '동봉 카드 문구', text: '저희 두 사람의 새 출발을 축복해 주셔서 감사합니다.\n받은 사랑을 기억하며 서로 아끼고 섬기는 가정을 이루겠습니다.\n작은 정성이지만 감사의 마음을 담아 드립니다.\n찬혁 · 규리 드림' },
+      { title: '모바일 선물 보낼 때 메시지', text: '○○○ 님, 결혼식에 보내 주신 마음에 감사드리며 작은 선물 보내 드립니다. 맛있게 드시고 늘 건강하세요.\n' + SIGN }
+    ]
+  },
+  meal: {
+    intro: '식사 대접은 함께 섬겨 주신 분(예식 도우미, 축가·반주, 공동체 등)이나 가까운 분들께 따로 자리를 마련할 때 씁니다.\n- 아래 "준비 내용"에 대상·날짜·장소·인원을 적어 두고, 초대 문장으로 연락합니다.\n- 식사를 대접한 뒤 답례 탭에서 그분들의 [식사 대접]을 눌러 기록합니다.',
+    note: '대상:\n날짜·시간:\n장소(예약자·연락처):\n인원:\n1인 예산:\n준비물(감사 카드·선물 등):',
+    samples: [
+      { title: '식사 초대 문자', text: '○○○ 님, 찬혁이 결혼식에 함께해 주셔서 감사드립니다. 감사한 마음을 담아 식사 한번 대접하고 싶습니다.\n○월 ○일(○) ○시, ○○○(장소)에서 뵈면 좋겠는데 시간 괜찮으신지 알려 주세요.\n' + SIGN },
+      { title: '식사 자리 인사 말씀 예', text: '바쁘신 중에 와 주셔서 감사합니다. 결혼식 날 여러분이 함께 섬겨 주시고 축하해 주셔서 두 사람이 기쁘게 새 출발을 할 수 있었습니다. 오늘은 감사한 마음으로 편하게 드시고 가시면 좋겠습니다.' }
+    ]
+  }
+};
+var _gSec = (location.hash || '').slice(1) || 'sms';
+var gData = {}, gPhotos = {}, _sId = null, _tKey = null, _pId = null;
+if (!G_SECS.some(function (s) { return s.id === _gSec; })) _gSec = 'sms';
+function gPath(p) { return ROOT + '/data/thankGuide/' + p; }
+
+initApp({ onStart: function () {
+  listen(gPath('sec'), function (s) { gData = s.val() || {}; render(); });
+  listen(gPath('photos'), function (s) { gPhotos = s.val() || {}; render(); });
+  listen(gPath('updatedAt'), function (s) { if (s.val()) cgnUpdated(s.val()); });
+} });
+
+// 저장된 내용이 없으면 기본 샘플
+function secOf(id) {
+  var d = gData[id];
+  if (d) return { intro: d.intro || '', note: d.note || '', samples: d.samples || {}, saved: true, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
+  var def = G_DEFAULT[id], sm = {};
+  def.samples.forEach(function (x, i) { sm['d' + i] = { title: x.title, text: x.text, order: i }; });
+  return { intro: def.intro, note: def.note, samples: sm, saved: false };
+}
+function sampleArr(sec) { return Object.keys(sec.samples).map(function (k) { var x = sec.samples[k]; x.id = k; return x; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
+function photoArr(id) { var p = gPhotos[id] || {}; return Object.keys(p).map(function (k) { var x = p[k]; x.id = k; return x; }).sort(function (a, b) { return (a.at || 0) - (b.at || 0); }); }
+
+function setSec(id) { _gSec = id; history.replaceState(null, '', '#' + id); render(); window.scrollTo(0, 0); }
+function render() {
+  $('gTabs').innerHTML = G_SECS.map(function (s) {
+    var sec = secOf(s.id);
+    return '<button class="' + (s.id === _gSec ? 'on' : '') + '" onclick="setSec(\'' + s.id + '\')">' + s.label +
+      '<small>문장 ' + Object.keys(sec.samples).length + '<br>사진 ' + photoArr(s.id).length + '</small></button>';
+  }).join('');
+  var s = G_SECS.filter(function (x) { return x.id === _gSec; })[0], sec = secOf(s.id), ph = photoArr(s.id);
+  var h = '<div class="card"><div class="g-sec-hd"><h2>' + s.label + ' 안내' + (sec.saved ? '' : '<span class="g-default">기본 샘플</span>') + '</h2>' +
+    '<button class="btn sm" onclick="openT(\'intro\')">고치기</button></div><div class="g-intro">' + esc(sec.intro) + '</div>' +
+    (sec.saved && sec.updatedAt ? '<div class="muted" style="margin-top:10px">마지막 수정 ' + new Date(sec.updatedAt).toLocaleString('ko-KR') + ' · ' + esc(whoShort(sec.updatedBy)) + '</div>' : '') + '</div>';
+  h += '<div class="card"><div class="g-sec-hd"><h2>문장 샘플 <span class="muted">' + Object.keys(sec.samples).length + '개</span></h2>' +
+    '<button class="btn sm" onclick="openS()">+ 문장 추가</button></div>' +
+    (sampleArr(sec).map(function (x) {
+      return '<div class="g-sample"><div class="t">' + esc(x.title || '문장') + '</div><div class="x">' + esc(x.text) + '</div>' +
+        '<div class="acts"><button class="btn sm primary" onclick="copyS(\'' + x.id + '\')">복사</button><button class="btn sm" onclick="openS(\'' + x.id + '\')">고치기</button></div></div>';
+    }).join('') || '<div class="empty">문장이 없습니다. [+ 문장 추가]로 넣어 주세요.</div>') + '</div>';
+  h += '<div class="card"><div class="g-sec-hd"><h2>사진 <span class="muted">' + ph.length + '장</span></h2></div>' +
+    '<div class="g-photos">' + ph.map(function (p) {
+      return '<div class="g-photo" onclick="openP(\'' + p.id + '\')"><img src="' + esc(p.src) + '" alt=""><span>' + esc(p.cap || '설명 없음') + '</span></div>';
+    }).join('') + '<div class="g-add-photo" onclick="$(\'pFile\').click()">+ 사진 추가<small class="muted" style="font-weight:600; margin-top:4px">답례품·카드·<br>보낼 사진 등</small></div></div></div>';
+  if (sec.note || s.id === 'gift' || s.id === 'meal') {
+    h += '<div class="card"><div class="g-sec-hd"><h2>준비 내용</h2><button class="btn sm" onclick="openT(\'note\')">고치기</button></div>' +
+      '<div class="g-intro">' + (sec.note ? esc(sec.note) : '<span class="muted">아직 적은 내용이 없습니다.</span>') + '</div></div>';
+  }
+  $('gBody').innerHTML = h;
+}
+
+// 처음 고칠 때는 기본 샘플째 저장해서 이후 같은 내용을 봄
+function writeSec(patch) {
+  var sec = secOf(_gSec), TS = firebase.database.ServerValue.TIMESTAMP;
+  var data = { intro: sec.intro, note: sec.note || null, samples: {}, updatedAt: TS, updatedBy: _me.email };
+  sampleArr(sec).forEach(function (x) { data.samples[x.id] = { title: x.title || '', text: x.text || '', order: x.order || 0 }; });
+  patch(data);
+  if (!Object.keys(data.samples).length) data.samples = null;
+  var up = {}; up['sec/' + _gSec] = data; up.updatedAt = TS;
+  return _db.ref(ROOT + '/data/thankGuide').update(up).catch(function (e) { notice('저장하지 못했습니다', e.message); throw e; });
+}
+function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+  try { document.execCommand('copy'); } finally { a.remove(); }
+  return Promise.resolve();
+}
+function copyS(id) {
+  var x = secOf(_gSec).samples[id]; if (!x) return;
+  copyText(x.text).then(function () { toast('복사했습니다 · ○○○ 자리에 이름을 넣어 주세요'); }, function () { notice('복사하지 못했습니다', '문장을 길게 눌러 직접 복사해 주세요.'); });
+}
+function openS(id) {
+  var x = id ? secOf(_gSec).samples[id] : null;
+  _sId = id || null;
+  $('sTitle').textContent = x ? '문장 고치기' : '문장 추가';
+  $('sName').value = x ? x.title || '' : '';
+  $('sText').value = x ? x.text || '' : '';
+  $('sDelRow').classList.toggle('hidden', !x);
+  $('sBg').classList.remove('hidden');
+  openLayer('s', function () { $('sBg').classList.add('hidden'); });
+}
+function closeS() { if (!closeLayer('s')) $('sBg').classList.add('hidden'); }
+function saveS() {
+  var title = $('sName').value.trim(), text = $('sText').value.trim();
+  if (!text) { notice('내용 확인', '문장 내용을 입력해 주세요.'); return; }
+  var id = _sId;
+  writeSec(function (d) {
+    var max = Object.keys(d.samples).reduce(function (m, k) { return Math.max(m, d.samples[k].order || 0); }, -1);
+    if (id) { d.samples[id].title = title; d.samples[id].text = text; }
+    else d.samples[_db.ref().push().key] = { title: title, text: text, order: max + 1 };
+  }).then(function () { closeS(); toast('저장했습니다'); });
+}
+function delS() {
+  var id = _sId; if (!id) return;
+  ask('문장 삭제', '이 문장을 지울까요?', '삭제', true).then(function (ok) {
+    if (!ok) return;
+    writeSec(function (d) { delete d.samples[id]; }).then(function () { closeS(); toast('지웠습니다'); });
+  });
+}
+function openT(key) {
+  _tKey = key;
+  var label = G_SECS.filter(function (x) { return x.id === _gSec; })[0].label;
+  $('tTitle').textContent = label + (key === 'intro' ? ' 안내 고치기' : ' 준비 내용 고치기');
+  $('tText').value = secOf(_gSec)[key] || '';
+  $('tBg').classList.remove('hidden');
+  openLayer('t', function () { $('tBg').classList.add('hidden'); });
+}
+function closeT() { if (!closeLayer('t')) $('tBg').classList.add('hidden'); }
+function saveT() {
+  var v = $('tText').value.trim(), key = _tKey;
+  writeSec(function (d) { d[key] = v || (key === 'note' ? null : ''); }).then(function () { closeT(); toast('저장했습니다'); });
+}
+
+// 사진: 긴 변 1280px JPEG 로 줄여서 저장
+function shrink(file) {
+  return new Promise(function (res, rej) {
+    var r = new FileReader();
+    r.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var M = 1280, w = img.width, h = img.height, k = Math.min(1, M / Math.max(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        var q = 0.82, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 700000 && q > 0.4) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+        res(out);
+      };
+      img.onerror = function () { rej(new Error('사진을 읽지 못했습니다')); };
+      img.src = r.result;
+    };
+    r.onerror = function () { rej(new Error('파일을 읽지 못했습니다')); };
+    r.readAsDataURL(file);
+  });
+}
+function addPhotos(files) {
+  var list = Array.prototype.slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
+  $('pFile').value = '';
+  if (!list.length) return;
+  toast('사진 ' + list.length + '장 올리는 중…');
+  var sec = _gSec, TS = firebase.database.ServerValue.TIMESTAMP;
+  list.reduce(function (p, f) {
+    return p.then(function () {
+      return shrink(f).then(function (src) {
+        return _db.ref(gPath('photos/' + sec)).push({ src: src, cap: f.name.replace(/\.[^.]+$/, ''), at: TS, by: _me.email });
+      });
+    });
+  }, Promise.resolve()).then(function () {
+    _db.ref(gPath('updatedAt')).set(TS);
+    toast('사진을 올렸습니다');
+  }).catch(function (e) { notice('사진을 올리지 못했습니다', e.message); });
+}
+function openP(id) {
+  var p = (gPhotos[_gSec] || {})[id]; if (!p) return;
+  _pId = id;
+  $('pImg').src = p.src; $('pCap').value = p.cap || '';
+  $('pInfo').textContent = (p.at ? new Date(p.at).toLocaleString('ko-KR') + ' · ' : '') + whoShort(p.by) + ' 올림 · 길게 누르면 휴대폰에 저장';
+  $('pBg').classList.remove('hidden');
+  openLayer('p', function () { $('pBg').classList.add('hidden'); });
+}
+function closeP() { if (!closeLayer('p')) $('pBg').classList.add('hidden'); }
+function saveP() {
+  _db.ref(gPath('photos/' + _gSec + '/' + _pId + '/cap')).set($('pCap').value.trim())
+    .then(function () { closeP(); toast('저장했습니다'); }).catch(function (e) { notice('저장하지 못했습니다', e.message); });
+}
+function delP() {
+  ask('사진 삭제', '이 사진을 지울까요? 되돌릴 수 없습니다.', '삭제', true).then(function (ok) {
+    if (!ok) return;
+    _db.ref(gPath('photos/' + _gSec + '/' + _pId)).remove().then(function () { closeP(); toast('지웠습니다'); });
+  });
+}
+</script>
+</body>
+</html>
