@@ -427,3 +427,15 @@ body:not(.staff) .staff-only { display: none !important; }
 .th-pic.on::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fee500; color: #191919; font-size: 13px; font-weight: 800; line-height: 20px; text-align: center; }
 .th-chk { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13.5px; font-weight: 600; }
 @media (max-width: 380px) { .th-pics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 카톡 보내는 순서 도우미 */
+.kakao-help { margin-top: 10px; border: 1.5px solid #fee500; background: #fffde6; border-radius: 12px; padding: 10px 12px; }
+.kh-hd { font-weight: 800; font-size: 14px; margin-bottom: 6px; }
+.kh-steps { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.6; }
+.kh-steps li { margin-bottom: 8px; }
+.kh-steps .btn.sm { margin-left: 4px; padding: 4px 10px; }
+.kh-pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.kh-pic { width: 84px; text-align: center; }
+.kh-pic img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; display: block; margin-bottom: 4px; }
+.kh-pic .btn.sm { margin: 0; width: 100%; }
+.kh-acts { display: flex; gap: 6px; margin-top: 6px; }
+.kh-acts .btn { flex: 1; padding: 10px 6px; font-size: 13.5px; }
