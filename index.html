@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -234,6 +234,18 @@
   <!-- 정산 (마스터·관리자): 수입(축의금) · 지출(결혼식 비용) · 차액 -->
   <div class="wrap hidden" id="tab-settle">
     <div class="settle-top" id="stlTop"></div>
+    <div class="card">
+      <h2>수입 · 지출 비교 분석</h2>
+      <div id="saCompare"></div>
+      <div class="rl-head" style="margin-top:16px">한눈에 보는 요약</div>
+      <ul class="sa-notes" id="saNotes"></ul>
+      <div class="rl-head" style="margin-top:16px">단가로 보기</div>
+      <div class="sa-kpis" id="saKpis"></div>
+      <div class="rl-head" style="margin-top:16px">수입 구성 <small class="muted">어떻게 들어왔나</small></div>
+      <div id="saIn"></div>
+      <div class="rl-head" style="margin-top:16px">지출 구성 <small class="muted">어디에 썼나</small></div>
+      <div id="saOut"></div>
+    </div>
     <div class="card">
       <h2>수입 · 지출 내역</h2>
       <div class="tbl-wrap"><table class="tbl" id="stlTable"></table></div>
@@ -527,7 +539,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=32"></script>
+<script src="common.js?v=33"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -896,8 +908,93 @@ function exGroups() {
   });
   return keys.map(function (k) { m[k].items.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }); return m[k]; });
 }
+// 정산 비교 분석 수치 (화면과 CSV 공용)
+var SA_IN_COLORS = ['#1e3a8a', '#2563eb', '#60a5fa', '#93c5fd', '#bfdbfe', '#dbeafe'];
+var SA_OUT_COLORS = ['#92400e', '#d97706', '#f59e0b', '#fbbf24', '#fcd34d', '#fde68a', '#fef3c7', '#a16207', '#ca8a04'];
+function settleAnalysis() {
+  var t = calcTotals(), gx = exGroups();
+  var a = { t: t, gift: t.gift, n: t.giftCount, tickets: t.tickets, visited: t.visited };
+  a.ex = gx.reduce(function (s, g) { return s + g.sum; }, 0);
+  a.gross = 0; a.discount = 0;
+  exArr().forEach(function (e) { var v = Number(e.amount) || 0; if (v >= 0) a.gross += v; else a.discount += -v; });
+  a.diff = a.gift - a.ex;
+  a.cover = a.ex ? a.gift / a.ex : 0;            // 충당률
+  a.spend = a.gift ? a.ex / a.gift : 0;          // 수입 대비 지출
+  a.avg = a.n ? Math.round(a.gift / a.n) : 0;    // 축의금 1건 평균
+  var meal = gx.filter(function (g) { return g.name === '식대'; })[0];
+  a.meal = meal ? meal.sum : 0;
+  a.mealUnit = a.tickets && a.meal ? Math.round(a.meal / a.tickets) : 0;
+  a.costPerTicket = a.tickets ? Math.round(a.ex / a.tickets) : 0;
+  a.breakEven = a.avg ? Math.ceil(a.ex / a.avg) : 0;
+  a.inParts = [{ name: '현장 봉투', n: t.cashCount, sum: t.cash }, { name: '현금만 전달', n: t.sentCount, sum: t.sent }];
+  var ids = ACCOUNTS.map(function (x) { return x.id; });
+  Object.keys(t.acct).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+  ids.forEach(function (id) { var r = t.acct[id] || { n: 0, sum: 0 }; a.inParts.push({ name: '계좌 · ' + acctLabel(id), n: r.n, sum: r.sum }); });
+  a.outParts = gx.filter(function (g) { return g.sum > 0; }).map(function (g) { return { name: g.name, n: g.items.length, sum: g.sum }; })
+    .sort(function (x, y) { return y.sum - x.sum; });
+  a.minusParts = gx.filter(function (g) { return g.sum < 0; }).map(function (g) { return { name: g.name, n: g.items.length, sum: g.sum }; });
+  a.top = a.outParts[0] || null;
+  return a;
+}
+function saStack(parts, total, colors) {
+  var shown = parts.filter(function (p) { return p.sum > 0; });
+  if (!total || !shown.length) return '<div class="empty">자료가 없습니다.</div>';
+  var bar = '<div class="sa-stack">' + shown.map(function (p, i) {
+    return '<i style="width:' + (p.sum / total * 100) + '%;background:' + colors[i % colors.length] + '" title="' + esc(p.name) + ' ' + pct(p.sum, total) + '"></i>';
+  }).join('') + '</div>';
+  var leg = '<ul class="sa-leg">' + parts.map(function (p) {
+    var i = shown.indexOf(p);
+    return '<li' + (p.sum ? '' : ' class="zero"') + '><span class="dot" style="background:' + (i >= 0 ? colors[i % colors.length] : '#e5e7eb') + '"></span>' +
+      '<span class="nm">' + esc(p.name) + '</span><span class="ct">' + p.n + '건</span><b>' + numW(p.sum) + '</b><em>' + (p.sum ? pct(p.sum, total) : '-') + '</em></li>';
+  }).join('') + '</ul>';
+  return bar + leg;
+}
+// 받침에 맞춰 '로/으로' (ㄹ 받침·받침 없음 → 로)
+function roJosa(w) {
+  var s = String(w || '').replace(/[^가-힣]+$/, ''), c = s.charCodeAt(s.length - 1);
+  if (!(c >= 0xAC00 && c <= 0xD7A3)) return '(으)로';
+  var j = (c - 0xAC00) % 28; return (j === 0 || j === 8) ? '로' : '으로';
+}
+function renderSettleAnalysis() {
+  var a = settleAnalysis();
+  var max = Math.max(a.gift, a.gross, 1);
+  var c = '<div class="sa-bars">' +
+    '<div class="sa-row"><span class="lb">수입</span><div class="sa-track"><i class="in" style="width:' + (a.gift / max * 100) + '%"></i></div><b>' + won(a.gift) + '</b></div>' +
+    '<div class="sa-row"><span class="lb">지출</span><div class="sa-track">' +
+      '<i class="out" style="width:' + (Math.max(a.ex, 0) / max * 100) + '%"></i>' +
+      (a.discount ? '<i class="disc" style="width:' + (Math.min(a.discount, a.gross) / max * 100) + '%"></i>' : '') +
+    '</div><b>' + won(a.ex) + '</b></div>' +
+    '</div>';
+  if (a.discount) c += '<div class="rl-desc">지출 막대의 빗금은 할인·환급으로 줄어든 금액(' + won(a.discount) + ')입니다. 할인 전 비용 ' + won(a.gross) + '</div>';
+  c += '<div class="sa-gauge ' + (a.diff >= 0 ? 'plus' : 'minus') + '"><div><span>충당률</span><b>' + (a.ex ? Math.round(a.cover * 1000) / 10 + '%' : '-') + '</b><em>축의금 ÷ 결혼식 비용</em></div>' +
+    '<div><span>' + (a.diff >= 0 ? '남는 금액' : '부족한 금액') + '</span><b>' + won(Math.abs(a.diff)) + '</b><em>수입의 ' + (a.gift ? pct(Math.abs(a.diff), a.gift) : '-') + '</em></div></div>';
+  $('saCompare').innerHTML = c;
+  var notes = [];
+  if (a.ex) notes.push(a.diff >= 0
+    ? '축의금 <b>' + won(a.gift) + '</b>으로 결혼식 비용 <b>' + won(a.ex) + '</b>을 모두 충당하고 <b>' + won(a.diff) + '</b>이 남습니다. 비용은 수입의 ' + pct(a.ex, a.gift) + '입니다.'
+    : '결혼식 비용이 축의금보다 <b>' + won(-a.diff) + '</b> 많습니다. 축의금은 비용의 ' + pct(a.gift, a.ex) + '를 채웠습니다.');
+  if (a.top) notes.push('가장 큰 지출은 <b>' + esc(a.top.name) + '</b>' + roJosa(a.top.name) + ', 할인 전 비용의 ' + pct(a.top.sum, a.gross) + '(' + won(a.top.sum) + ')입니다.');
+  if (a.mealUnit) notes.push('식대는 식권 ' + a.tickets + '장 기준 <b>1장당 ' + won(a.mealUnit) + '</b>이고, 현장 봉투 합계 ' + won(a.t.cash) + '은 식대의 ' + pct(a.t.cash, a.meal) + '입니다.');
+  if (a.avg) notes.push('축의금은 ' + a.n + '건, 1건 평균 <b>' + won(a.avg) + '</b>입니다. 평균으로 따지면 비용을 채우는 데 ' + a.breakEven + '건이 필요했고, 실제로는 ' + a.n + '건이 들어왔습니다.');
+  if (a.gift) notes.push('들어온 방법은 계좌 입금 ' + pct(a.t.bank, a.gift) + ', 현장 봉투 ' + pct(a.t.cash, a.gift) + (a.t.sent ? ', 현금만 전달 ' + pct(a.t.sent, a.gift) : '') + '입니다.');
+  if (a.discount) notes.push('할인·환급 <b>' + won(a.discount) + '</b>으로 비용이 ' + pct(a.discount, a.gross) + ' 줄었습니다.');
+  $('saNotes').innerHTML = notes.length ? notes.map(function (x) { return '<li>' + x + '</li>'; }).join('') : '<li>축의금과 비용을 넣으면 요약이 나옵니다.</li>';
+  function k(lb, v, sub) { return '<div class="sa-kpi"><span>' + lb + '</span><b>' + v + '</b><em>' + sub + '</em></div>'; }
+  $('saKpis').innerHTML =
+    k('축의금 1건 평균', a.avg ? won(a.avg) : '-', a.n + '건 기준') +
+    k('식권 1장당 식대', a.mealUnit ? won(a.mealUnit) : '-', '식대 ÷ 식권 ' + a.tickets + '장') +
+    k('식권 1장당 전체 비용', a.costPerTicket ? won(a.costPerTicket) : '-', '결혼식 비용 ÷ 식권') +
+    k('방문 1명당 축의금', a.visited ? won(Math.round((a.t.cash) / a.visited)) : '-', '현장 봉투 ÷ 방문 ' + a.visited + '명') +
+    k('비용 채우는 데 필요한 건수', a.breakEven ? a.breakEven + '건' : '-', '평균 축의금 기준 · 실제 ' + a.n + '건') +
+    k('1건당 남는 금액', a.n ? won(Math.round(a.diff / a.n)) : '-', '남는 금액 ÷ 축의금 건수');
+  $('saIn').innerHTML = saStack(a.inParts, a.gift, SA_IN_COLORS);
+  $('saOut').innerHTML = saStack(a.outParts, a.gross, SA_OUT_COLORS) +
+    (a.minusParts.length ? '<ul class="sa-leg minus">' + a.minusParts.map(function (p) { return '<li><span class="dot" style="background:#16a34a"></span><span class="nm">' + esc(p.name) + '</span><span class="ct">' + p.n + '건</span><b>' + numW(p.sum) + '</b><em>−' + pct(-p.sum, a.gross) + '</em></li>'; }).join('') +
+      '<li class="tot"><span class="dot" style="background:transparent"></span><span class="nm">지출 합계</span><span class="ct"></span><b>' + numW(a.ex) + '</b><em></em></li></ul>' : '');
+}
 function renderSettle() {
   if (!$('stlTop')) return;
+  renderSettleAnalysis();
   var t = calcTotals(), groupsEx = exGroups();
   var exSum = groupsEx.reduce(function (s, g) { return s + g.sum; }, 0), exN = exArr().length;
   var diff = t.gift - exSum;
@@ -1001,6 +1098,23 @@ function exportSettleCsv() {
   gx.forEach(function (g) { L.push(['지출 분류 합계', g.name, '', g.items.length, g.sum, ''].map(cell).join(',')); });
   L.push(['지출 합계', '', '', exArr().length, exSum, ''].map(cell).join(','));
   L.push([t.gift - exSum >= 0 ? '남는 금액' : '부족한 금액', '', '수입 − 지출', '', t.gift - exSum, ''].map(cell).join(','));
+  var sa = settleAnalysis();
+  L.push('');
+  L.push(['비교 분석', '항목', '설명', '', '값', ''].map(cell).join(','));
+  [['충당률(%)', '축의금 ÷ 결혼식 비용', sa.ex ? Math.round(sa.cover * 1000) / 10 : ''],
+   ['수입 대비 지출(%)', '결혼식 비용 ÷ 축의금', sa.gift ? Math.round(sa.spend * 1000) / 10 : ''],
+   ['할인 전 비용(원)', '할인·환급 빼기 전', sa.gross],
+   ['할인·환급(원)', '', sa.discount],
+   ['축의금 1건 평균(원)', '축의금 ÷ ' + sa.n + '건', sa.avg],
+   ['식권 1장당 식대(원)', '식대 ÷ 식권 ' + sa.tickets + '장', sa.mealUnit],
+   ['식권 1장당 전체 비용(원)', '결혼식 비용 ÷ 식권', sa.costPerTicket],
+   ['방문 1명당 축의금(원)', '현장 봉투 ÷ 방문 ' + sa.visited + '명', sa.visited ? Math.round(sa.t.cash / sa.visited) : ''],
+   ['현장 봉투 ÷ 식대(%)', '', sa.meal ? Math.round(sa.t.cash / sa.meal * 1000) / 10 : ''],
+   ['비용 채우는 데 필요한 건수', '평균 축의금 기준', sa.breakEven],
+   ['1건당 남는 금액(원)', '남는 금액 ÷ 축의금 건수', sa.n ? Math.round(sa.diff / sa.n) : '']
+  ].forEach(function (r) { L.push(['비교 분석', r[0], r[1], '', r[2], ''].map(cell).join(',')); });
+  sa.inParts.forEach(function (p) { L.push(['수입 구성', p.name, sa.gift ? pct(p.sum, sa.gift) : '', p.n, p.sum, ''].map(cell).join(',')); });
+  sa.outParts.forEach(function (p) { L.push(['지출 구성', p.name, sa.gross ? '할인 전 비용의 ' + pct(p.sum, sa.gross) : '', p.n, p.sum, ''].map(cell).join(',')); });
   var d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
   var blob = new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '결혼식정산_' + ymd + '.csv';
