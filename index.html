@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -149,6 +149,23 @@
       <div class="rl-head" style="margin-top:18px">방문 · 식사</div>
       <div class="tbl-wrap"><table class="tbl" id="aggVisit"></table></div>
       <div class="agg-check" id="aggCheck"></div>
+    </div>
+    <div class="card">
+      <h2>그룹별 축의금 상세 <span class="muted">총액 · 현금 · 통장</span></h2>
+      <div class="gf-top" id="gfTop"></div>
+      <div class="seg" id="gfSort" style="margin:12px 0 4px">
+        <button type="button" data-v="sum" class="on">총액 많은 순</button><button type="button" data-v="order">그룹 순서</button>
+      </div>
+      <div class="rl-desc">그룹을 누르면 성격별 금액·인원과 금액대가 펼쳐집니다</div>
+      <div id="gfList"></div>
+      <div class="rl-head" style="margin-top:18px">전체 표</div>
+      <div class="seg" id="gfView" style="margin:6px 0">
+        <button type="button" data-v="amt" class="on">금액</button><button type="button" data-v="cnt">인원</button><button type="button" data-v="band">금액대별 인원</button>
+      </div>
+      <div class="rl-desc" id="gfDesc"></div>
+      <div class="tbl-wrap gf-wrap"><table class="tbl" id="gfTable"></table></div>
+      <div class="agg-check" id="gfCheck"></div>
+      <button class="btn block" style="margin-top:10px" onclick="exportGroupGiftCsv()">그룹별 축의금 CSV 내려받기</button>
     </div>    <div class="card">
       <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 현금만 전달 · 계좌로만</span></h2>
       <div class="sl-tabs" id="stSlTabs"></div>
@@ -539,7 +556,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=34"></script>
+<script src="common.js?v=35"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -834,6 +851,128 @@ function renderAcctList() {
       }).join('') + '</ul></div>';
   }).join('');
   $('acList').innerHTML = html || '<div class="empty">' + (q ? '찾는 분이 없습니다.' : '이 계좌로 입금한 분이 없습니다.') + '</div>';
+}
+
+/* ---------- 그룹별 축의금 상세 (통계 탭): 총액 · 현금(현장 봉투, 현금만 전달) · 통장(계좌별) ---------- */
+var _gfSort = 'sum', _gfView = 'amt', _gfOpen = {};
+var GF_BANDS = [['5만 이하', 50000], ['~10만', 100000], ['~20만', 200000], ['~30만', 300000], ['~50만', 500000], ['50만 초과', Infinity]];
+var GF_BANK_COLORS = ['#1e40af', '#3b82f6', '#93c5fd', '#64748b'];
+['gfSort', 'gfView'].forEach(function (id) {
+  $(id).addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (id === 'gfSort') _gfSort = b.getAttribute('data-v'); else _gfView = b.getAttribute('data-v');
+    $(id).querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    renderGroupGift();
+  });
+});
+// 화면과 CSV 가 함께 쓰는 수치. ways = 성격 목록, rows = 그룹별, total = 전체
+function groupGiftData() {
+  var ways = [{ id: 'cash', name: '현장 봉투', type: 'cash', color: '#b45309' }, { id: 'sent', name: '현금만 전달', type: 'cash', color: '#f59e0b' }];
+  var ids = ACCOUNTS.map(function (a) { return a.id; });
+  guestArr().forEach(function (g) { if (bankGift(g) > 0 && ids.indexOf(g.bankAcct) < 0) ids.push(g.bankAcct); });
+  ids.forEach(function (id, i) { ways.push({ id: 'b_' + id, acct: id, name: acctLabel(id), type: 'bank', color: GF_BANK_COLORS[Math.min(i, 3)] }); });
+  function blank(id, name) {
+    var r = { id: id, name: name, n: 0, sum: 0, cash: 0, cashN: 0, bank: 0, bankN: 0, both: 0, way: {}, band: GF_BANDS.map(function () { return 0; }), amts: [] };
+    ways.forEach(function (w) { r.way[w.id] = { n: 0, sum: 0 }; });
+    return r;
+  }
+  var rows = sortedGroups().map(function (gr) { return blank(gr.id, gr.name); }), by = {}, total = blank('_all', '합계');
+  rows.forEach(function (r) { by[r.id] = r; });
+  guestArr().forEach(function (g) {
+    var sum = totalGift(g); if (!sum) return;
+    var r = by[g.groupId];
+    if (!r) { r = by._none; if (!r) { r = by._none = blank('_none', '미분류'); rows.push(r); } }
+    var cash = cashGift(g) + sentGift(g), bank = bankGift(g), bi = 0;
+    while (sum > GF_BANDS[bi][1]) bi++;
+    [r, total].forEach(function (x) {
+      x.n++; x.sum += sum; x.cash += cash; x.bank += bank; x.band[bi]++; x.amts.push(sum);
+      if (cash) x.cashN++; if (bank) x.bankN++; if (cash && bank) x.both++;
+      ways.forEach(function (w) {
+        var v = w.id === 'cash' ? cashGift(g) : w.id === 'sent' ? sentGift(g) : (w.acct === g.bankAcct ? bank : 0);
+        if (v) { x.way[w.id].n++; x.way[w.id].sum += v; }
+      });
+    });
+  });
+  rows.concat([total]).forEach(function (r) {
+    r.amts.sort(function (a, b) { return a - b; });
+    var m = r.amts.length, h = m >> 1;
+    r.avg = m ? Math.round(r.sum / m) : 0;
+    r.mid = m ? (m % 2 ? r.amts[h] : Math.round((r.amts[h - 1] + r.amts[h]) / 2)) : 0;
+    r.max = m ? r.amts[m - 1] : 0;
+  });
+  return { ways: ways, rows: rows, total: total };
+}
+function gfToggle(el) { var id = el.getAttribute('data-id'); if (el.open) _gfOpen[id] = 1; else delete _gfOpen[id]; }
+function renderGroupGift() {
+  var d = groupGiftData(), T = d.total;
+  var rows = d.rows.filter(function (r) { return r.n; }), none = d.rows.filter(function (r) { return !r.n; });
+  if (_gfSort === 'sum') rows.sort(function (a, b) { return b.sum - a.sum; });
+  function box(lb, v, sub) { return '<div><span>' + lb + '</span><b>' + won(v) + '</b><em>' + sub + '</em></div>'; }
+  $('gfTop').innerHTML = box('축의금 총액', T.sum, T.n + '명 · ' + rows.length + '개 그룹') + box('현금', T.cash, T.cashN + '명 · ' + pct(T.cash, T.sum)) + box('통장 입금', T.bank, T.bankN + '명 · ' + pct(T.bank, T.sum));
+  function bar(r, base) {
+    return '<div class="sa-stack">' + d.ways.map(function (w) { var v = r.way[w.id].sum; return v ? '<i style="width:' + (v / base * 100) + '%;background:' + w.color + '"></i>' : ''; }).join('') + '</div>';
+  }
+  var top = rows.reduce(function (m, r) { return Math.max(m, r.sum); }, 0);
+  var legend = '<div class="gf-legend">' + d.ways.filter(function (w) { return T.way[w.id].n; }).map(function (w) { return '<span><i style="background:' + w.color + '"></i>' + esc(w.name) + '</span>'; }).join('') + '</div>';
+  $('gfList').innerHTML = !rows.length ? '<div class="empty">아직 축의금 기록이 없습니다.</div>' : legend + rows.map(function (r) {
+    function sub(lb, n, s) { return '<li class="gf-sub"><span class="nm">' + lb + '</span><span>' + n + '명</span><b>' + numW(s) + '</b><em>' + pct(s, r.sum) + '</em></li>'; }
+    function lines(type) {
+      return d.ways.filter(function (w) { return w.type === type && r.way[w.id].n; }).map(function (w) {
+        var x = r.way[w.id];
+        return '<li><span class="nm"><i style="background:' + w.color + '"></i>' + esc(w.name) + '</span><span>' + x.n + '명</span><b>' + numW(x.sum) + '</b><em>' + pct(x.sum, r.sum) + '</em></li>';
+      }).join('');
+    }
+    return '<details class="gf-item" data-id="' + esc(r.id) + '"' + (_gfOpen[r.id] ? ' open' : '') + ' ontoggle="gfToggle(this)"><summary>' +
+      '<div class="gf-hd"><b>' + esc(r.name) + '</b><span>' + r.n + '명</span><strong>' + won(r.sum) + '</strong><em>' + pct(r.sum, T.sum) + '</em></div>' + bar(r, top) +
+      '<div class="gf-mini">현금 ' + numW(r.cash) + ' · 통장 ' + numW(r.bank) + '</div></summary>' +
+      '<ul class="gf-ways">' + sub('현금', r.cashN, r.cash) + lines('cash') + sub('통장 입금', r.bankN, r.bank) + lines('bank') + '</ul>' +
+      '<div class="gf-facts"><span>평균 <b>' + won(r.avg) + '</b></span><span>가운데 값 <b>' + won(r.mid) + '</b></span><span>가장 큰 금액 <b>' + won(r.max) + '</b></span>' +
+      (r.both ? '<span>현금·통장 둘 다 <b>' + r.both + '명</b></span>' : '') + '</div>' +
+      '<div class="gf-facts">' + GF_BANDS.map(function (b, i) { return r.band[i] ? '<span>' + b[0] + ' <b>' + r.band[i] + '명</b></span>' : ''; }).join('') + '</div></details>';
+  }).join('') + (none.length ? '<div class="rl-desc" style="margin-top:8px">축의금 기록이 없는 그룹: ' + none.map(function (r) { return esc(r.name); }).join(', ') + '</div>' : '');
+  // 전체 표
+  var cw = d.ways.filter(function (w) { return w.type === 'cash'; }), bw = d.ways.filter(function (w) { return w.type === 'bank'; });
+  var head, cells;
+  if (_gfView === 'band') {
+    head = ['낸 분'].concat(GF_BANDS.map(function (b) { return b[0]; }), ['평균', '가운데 값']);
+    cells = function (r) { return [r.n].concat(r.band, [numW(r.avg), numW(r.mid)]); };
+    $('gfDesc').textContent = '한 분이 낸 금액(현금 + 통장)을 기준으로 나눈 인원 · "~10만"은 5만 원 넘고 10만 원까지';
+  } else {
+    var k = _gfView === 'amt' ? 'sum' : 'n';
+    head = (k === 'sum' ? ['총액', '비율'] : ['낸 분', '비율']).concat(['현금 계'], cw.map(function (w) { return esc(w.name); }), ['통장 계'], bw.map(function (w) { return esc(w.name); }), k === 'sum' ? ['평균'] : ['둘 다']);
+    cells = function (r) {
+      var f = function (w) { return numW(r.way[w.id][k]); };
+      return ['<b>' + numW(r[k]) + '</b>', pct(r[k], T[k]), '<b>' + numW(k === 'sum' ? r.cash : r.cashN) + '</b>'].concat(cw.map(f), ['<b>' + numW(k === 'sum' ? r.bank : r.bankN) + '</b>'], bw.map(f), [numW(k === 'sum' ? r.avg : r.both)]);
+    };
+    $('gfDesc').textContent = k === 'sum' ? '금액은 원 · 옆으로 밀면 계좌별 금액이 나옵니다' : '현금과 통장으로 함께 낸 분은 양쪽에 셉니다(맨 끝 "둘 다") · "낸 분"은 한 번만 셈';
+  }
+  function tr(r, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(r.name) + '</td>' + cells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }
+  $('gfTable').innerHTML = '<tr><th>그룹</th>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return tr(r); }).join('') + tr(T, 'sum');
+  // 검산: 그룹 합계 = 성격별 합계 = 전체 축의금(calcTotals)
+  var t = calcTotals(), gs = 0, gn = 0, wsum = 0;
+  rows.forEach(function (r) { gs += r.sum; gn += r.n; d.ways.forEach(function (w) { wsum += r.way[w.id].sum; }); });
+  var ok = gs === t.gift && wsum === t.gift && T.cash === t.cash + t.sent && T.bank === t.bank && gn === t.giftCount;
+  $('gfCheck').className = 'agg-check ' + (ok ? 'ok' : 'bad');
+  $('gfCheck').textContent = ok ? '검산 맞음 · 그룹 합계 = 현금 + 통장 = 축의금 합계 ' + won(t.gift) : '검산 다름 · 그룹 합계 ' + won(gs) + ' / 성격별 합계 ' + won(wsum) + ' / 축의금 합계 ' + won(t.gift);
+}
+function exportGroupGiftCsv() {
+  if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
+    notice('이 화면에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬이나 사파리에서 다시 눌러 주세요.');
+    return;
+  }
+  function cell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  var d = groupGiftData(), head = ['그룹', '낸 분', '총액(원)', '비율', '현금 인원', '현금 계', '통장 인원', '통장 계', '둘 다 인원'];
+  d.ways.forEach(function (w) { var nm = (w.type === 'bank' ? '통장 ' : '') + w.name; head.push(nm + ' 인원', nm + ' 금액'); });
+  head = head.concat(['평균', '가운데 값', '가장 큰 금액'], GF_BANDS.map(function (b) { return b[0] + ' 인원'; }));
+  var L = [head.map(cell).join(',')];
+  d.rows.concat([d.total]).forEach(function (r) {
+    var c = [r.name, r.n, r.sum, pct(r.sum, d.total.sum), r.cashN, r.cash, r.bankN, r.bank, r.both];
+    d.ways.forEach(function (w) { c.push(r.way[w.id].n, r.way[w.id].sum); });
+    L.push(c.concat([r.avg, r.mid, r.max], r.band).map(cell).join(','));
+  });
+  var n = new Date(), ymd = n.getFullYear() + String(n.getMonth() + 1).padStart(2, '0') + String(n.getDate()).padStart(2, '0');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = '그룹별축의금_' + ymd + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 /* ---------- 분류별 집계 (통계 탭) ---------- */
@@ -2139,6 +2278,7 @@ function renderStats() {
   renderSorted('st');
   var t = calcTotals();
   renderAgg(t);
+  renderGroupGift();
   $('kpis').innerHTML = [
     ['청첩장 배포', t.invited + '명', invBreakdown()],
     ['청첩장 받고 방문', t.invVisited + '명', '방문율 ' + pct(t.invVisited, t.invited) + ' · 미방문 ' + (t.invited - t.invVisited) + '명'],
