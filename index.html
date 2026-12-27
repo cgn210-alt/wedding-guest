@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -166,7 +166,14 @@
       <div class="tbl-wrap gf-wrap"><table class="tbl" id="gfTable"></table></div>
       <div class="agg-check" id="gfCheck"></div>
       <button class="btn block" style="margin-top:10px" onclick="exportGroupGiftCsv()">그룹별 축의금 CSV 내려받기</button>
-    </div>    <div class="card">
+    </div>
+    <div class="card">
+      <h2>그룹별 엑셀 받기 <span class="muted">접수 현황 · 축의금 · 명단</span></h2>
+      <div class="rl-desc">전체 파일은 그룹별 요약과 그룹마다 나뉜 시트로 되어 있습니다. 이름·휴대폰·금액이 들어 있으니 전달할 때 주의해 주세요.</div>
+      <button class="btn primary block" id="grAllBtn" style="margin-top:10px" onclick="saveGroupReport()">전체 그룹 한 파일로 받기</button>
+      <ul class="gr-list" id="grList"></ul>
+    </div>
+    <div class="card">
       <h2>분류별 명단 <span class="muted">방문 접수 · 식권 받은 분 · 현금만 전달 · 계좌로만</span></h2>
       <div class="sl-tabs" id="stSlTabs"></div>
       <div class="muted" id="stSlSum" style="margin:8px 0 8px; line-height:1.5"></div>
@@ -557,6 +564,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="common.js?v=35"></script>
+<script src="group-report.js?v=37"></script>
 <script>
 var _loaded = { groups: false, guests: false };
 var _tab = 'recv';
@@ -2279,6 +2287,7 @@ function renderStats() {
   var t = calcTotals();
   renderAgg(t);
   renderGroupGift();
+  renderGroupReport();
   $('kpis').innerHTML = [
     ['청첩장 배포', t.invited + '명', invBreakdown()],
     ['청첩장 받고 방문', t.invVisited + '명', '방문율 ' + pct(t.invVisited, t.invited) + ' · 미방문 ' + (t.invited - t.invVisited) + '명'],

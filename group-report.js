@@ -1,4 +1,4 @@
-// 그룹별 상세 자료 (관리자 페이지 "자료 내보내기"): 접수 현황 · 축의금 집계 · 명단을 엑셀(xlsx)로 저장
+// 그룹별 상세 자료 (관리자 페이지와 접수 화면 통계 탭): 접수 현황 · 축의금 집계 · 명단을 엑셀(xlsx)로 저장
 // 외부 라이브러리 없이 이 파일에서 바로 만든다. 금액 기준은 common.js 의 cashGift / sentGift / bankGift
 
 /* ---------- 엑셀 파일 만들기 (압축 없는 zip) ---------- */
@@ -196,7 +196,22 @@ function grSummary(gs) {
   return { name: '전체 요약', widths: [24].concat(cols.map(function (c) { return Math.max(11, c[0].length * 1.7 + 2); }), [15, 9, 12, 14]), rows: rows, freeze: 4 };
 }
 
-/* ---------- 화면 ---------- */
+/* ---------- 화면 (관리자 페이지, 접수 화면 통계 탭) ---------- */
+// 앱 안 브라우저면 안내를 띄우고 true
+function saveBlocked() {
+  // 카카오톡 등 앱 안 브라우저는 파일 내려받기를 지원하지 않음 → 외부 브라우저로 열도록 안내
+  if (/KAKAOTALK/i.test(navigator.userAgent)) {
+    ask('카카오톡에서는 저장할 수 없습니다', '카카오톡 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬·사파리 같은 기본 브라우저로 이 화면을 열어 다시 눌러 주세요.', '기본 브라우저로 열기').then(function (ok) {
+      if (ok) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    });
+    return true;
+  }
+  if (/NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
+    notice('이 앱에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n오른쪽 위 메뉴에서 "다른 브라우저로 열기"를 눌러 크롬·사파리에서 다시 눌러 주세요.');
+    return true;
+  }
+  return false;
+}
 function renderGroupReport() {
   var gs = grGroups();
   $('grList').innerHTML = gs.map(function (x) {

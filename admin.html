@@ -7,7 +7,7 @@
 <title>결혼식 하객 접수 관리자</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 <style>
   /* 관리자 화면은 연보라·하늘빛 (접수 화면 분홍과 구분, 관리자 썸네일과 같은 톤) */
   :root {
@@ -460,7 +460,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="common.js?v=35"></script>
-<script src="group-report.js?v=36"></script>
+<script src="group-report.js?v=37"></script>
 <script>
 var allowed = {};
 var _settingsLoaded = false;
@@ -1248,21 +1248,6 @@ function removeDup(id) {
   });
 }
 
-// 앱 안 브라우저면 안내를 띄우고 true
-function saveBlocked() {
-  // 카카오톡 등 앱 안 브라우저는 파일 내려받기를 지원하지 않음 → 외부 브라우저로 열도록 안내
-  if (/KAKAOTALK/i.test(navigator.userAgent)) {
-    ask('카카오톡에서는 저장할 수 없습니다', '카카오톡 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬·사파리 같은 기본 브라우저로 이 화면을 열어 다시 눌러 주세요.', '기본 브라우저로 열기').then(function (ok) {
-      if (ok) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
-    });
-    return true;
-  }
-  if (/NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
-    notice('이 앱에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n오른쪽 위 메뉴에서 "다른 브라우저로 열기"를 눌러 크롬·사파리에서 다시 눌러 주세요.');
-    return true;
-  }
-  return false;
-}
 function exportCsv() {
   if (saveBlocked()) return;
   var arr = guestArr().sort(function (a, b) {

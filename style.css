@@ -520,3 +520,12 @@ body:not(.staff) .staff-only { display: none !important; }
 .gf-wrap .tbl th:first-child, .gf-wrap .tbl td:first-child { position: sticky; left: 0; background: #fff; min-width: 92px; max-width: 130px; z-index: 1; }
 .gf-wrap .tbl tr.sum td:first-child { background: var(--gray-soft); }
 @media (max-width: 520px) { .gf-top b { font-size: 13px; } .gf-top > div { padding: 9px 7px; } .gf-top em { font-size: 11px; } }
+/* 통계 탭: 그룹별 엑셀 받기 */
+.gr-list { list-style: none; margin-top: 8px; }
+.gr-list li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.gr-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.gr-list .main { flex: 1; min-width: 0; }
+.gr-list .nm { font-weight: 700; font-size: 14.5px; overflow-wrap: anywhere; }
+.gr-list .sb { font-size: 12.5px; color: var(--sub); margin-top: 1px; line-height: 1.45; }
+.gr-list .b { padding: 8px 12px; font-size: 13px; flex-shrink: 0; }
+.gr-list .b:disabled, #grAllBtn:disabled { opacity: .45; }
