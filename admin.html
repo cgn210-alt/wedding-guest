@@ -169,7 +169,7 @@
   .selcnt { font-size: 13px; color: var(--sub); font-weight: 700; white-space: nowrap; }
   .selacts { display: flex; gap: 8px; margin-top: 10px; }
   .selacts .b { flex: 1; }
-  .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
+  #grList .b:disabled, #grAllBtn:disabled, .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
   .sent-tag { color: var(--ok); font-weight: 700; }
   .noreply-tag { color: var(--accent); font-weight: 700; }
   .role-adm { color: var(--accent); }
@@ -420,6 +420,18 @@
       </div>
     </section>
 
+    <!-- 그룹별 상세 자료 -->
+    <section class="sec">
+      <div class="sec-hd">
+        <h2>그룹별 상세 자료</h2>
+        <p>그룹마다 접수 현황, 축의금 집계와 총액, 명단별 금액을 엑셀 파일로 저장합니다. 전체 파일은 맨 앞에 그룹별 요약이 있고, 그 뒤로 그룹마다 시트가 나뉩니다. 이름·휴대폰·금액이 들어 있으니 전달할 때 주의해 주세요.</p>
+      </div>
+      <div class="sec-bd">
+        <button class="b pri full" id="grAllBtn" onclick="saveGroupReport()">전체 그룹 한 파일로 받기</button>
+      </div>
+      <ul class="rows" id="grList"></ul>
+    </section>
+
     <!-- 자료 정리 -->
     <section class="sec">
       <div class="sec-hd">
@@ -448,6 +460,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="common.js?v=35"></script>
+<script src="group-report.js?v=36"></script>
 <script>
 var allowed = {};
 var _settingsLoaded = false;
@@ -486,8 +499,8 @@ function startAdmin() {
     // 처음 한 번만 입력칸 채움 (입력 중에 덮어쓰지 않도록)
     if (!_settingsLoaded) { fillSettings(); _settingsLoaded = true; }
   });
-  listen(ROOT + '/data/groups', function (s) { groups = s.val() || {}; renderGroupList(); });
-  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); renderCleanup(); });
+  listen(ROOT + '/data/groups', function (s) { groups = s.val() || {}; renderGroupList(); renderGroupReport(); });
+  listen(ROOT + '/data/guests', function (s) { guests = s.val() || {}; cleanOldRsvpCopies(); syncPaperCardBoth(); renderGroupList(); renderTop(); renderCards(); renderCleanup(); renderGroupReport(); });
   listen(ROOT + '/allowed', function (s) { allowed = s.val() || {}; renderAllowed(); });
   listen(ROOT + '/data/meta/updatedAt', function (s) { if (s.val()) cgnUpdated(s.val()); });
   listen(ROOT + '/rsvp', function (s) { rsvps = s.val() || {}; renderCards(); });
@@ -1235,18 +1248,23 @@ function removeDup(id) {
   });
 }
 
-function exportCsv() {
+// 앱 안 브라우저면 안내를 띄우고 true
+function saveBlocked() {
   // 카카오톡 등 앱 안 브라우저는 파일 내려받기를 지원하지 않음 → 외부 브라우저로 열도록 안내
   if (/KAKAOTALK/i.test(navigator.userAgent)) {
     ask('카카오톡에서는 저장할 수 없습니다', '카카오톡 안의 브라우저는 파일 저장을 지원하지 않습니다.\n크롬·사파리 같은 기본 브라우저로 이 화면을 열어 다시 눌러 주세요.', '기본 브라우저로 열기').then(function (ok) {
       if (ok) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
     });
-    return;
+    return true;
   }
   if (/NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
     notice('이 앱에서는 저장할 수 없습니다', '앱 안의 브라우저는 파일 저장을 지원하지 않습니다.\n오른쪽 위 메뉴에서 "다른 브라우저로 열기"를 눌러 크롬·사파리에서 다시 눌러 주세요.');
-    return;
+    return true;
   }
+  return false;
+}
+function exportCsv() {
+  if (saveBlocked()) return;
   var arr = guestArr().sort(function (a, b) {
     var ga = groupName(a.groupId), gb = groupName(b.groupId);
     return ga.localeCompare(gb, 'ko') || byName(a, b);
