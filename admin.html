@@ -168,7 +168,10 @@
   .selall input, .rows .ck { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; }
   .selcnt { font-size: 13px; color: var(--sub); font-weight: 700; white-space: nowrap; }
   /* 명단 접기·펴기 단추: 펼친 동안에는 화면 위에 붙어 있어 어디서든 접을 수 있음 */
-  .sec:has(> .cfold) { overflow: clip; }
+  .sec:has(.cfold) { overflow: clip; }
+  .sec-hd + .fold-box { margin-top: 12px; }
+  .sec-hd + .fold-box .cfold { margin-top: 0; }
+  .sec-bd .cfold { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; }
   .cfold { position: sticky; z-index: 5; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px 18px; margin-top: 8px;
     border: 0; border-top: 1px solid var(--line); background: var(--accent-soft); color: var(--accent-dark); font-size: 14px; font-weight: 700; cursor: pointer; }
   .cfold svg { transition: transform .2s; }
@@ -365,7 +368,7 @@
         <h2>그룹</h2>
         <p>왼쪽 손잡이(점 여섯 개)를 손가락으로 누른 채 원하는 자리로 끌어 놓으면 순서가 바뀝니다. 이 순서가 통계와 그룹 선택 창에 그대로 쓰입니다. 사람이 있는 그룹은 삭제할 수 없습니다.</p>
       </div>
-      <ul class="rows" id="groupList" style="margin-top:12px"></ul>
+      <ul class="rows" id="groupList"></ul>
       <div class="sec-ft">
         <div class="add-row">
           <input id="newGroup" class="inp" placeholder="새 그룹 이름" onkeydown="if(event.key==='Enter')addGroup()">
@@ -380,7 +383,7 @@
         <h2>승인 계정</h2>
         <p>여기 등록(승인)된 구글 계정만 접수 화면을 열 수 있고, 승인된 계정은 마스터와 같이 모든 내용(축의금·계좌·통계·정산·답례)을 봅니다. 관리자 페이지는 마스터만 엽니다.</p>
       </div>
-      <ul class="rows" id="allowedList" style="margin-top:12px"></ul>
+      <ul class="rows" id="allowedList"></ul>
       <div class="sec-ft">
         <input id="newAllowedEmail" class="inp" type="email" placeholder="구글 이메일 (예: name@gmail.com)" style="margin-bottom:8px" oninput="checkNewEmail()" autocomplete="off">
         <div class="em-check" id="newEmailCheck"></div>
@@ -397,7 +400,7 @@
       </div>
       <div class="sec-bd" style="padding-bottom:6px">
         <div class="cfind">
-          <input id="cardSearch" class="inp" type="search" placeholder="이름으로 찾기" oninput="if(this.value.trim())_cardOpen=true;renderCards()" autocomplete="off">
+          <input id="cardSearch" class="inp" type="search" placeholder="이름으로 찾기" oninput="if(this.value.trim())openFold('cardList');renderCards()" autocomplete="off">
           <button type="button" id="cardGroupBtn" class="inp gpick" onclick="openGroupPicker()" aria-label="그룹 고르기"></button>
         </div>
         <div class="fseg" id="cardStateChips"></div>
@@ -411,8 +414,7 @@
           <button class="b pri" id="cardSendBtn" onclick="startSendQueue()">차례로 보내기</button>
         </div>
       </div>
-      <button type="button" class="cfold" id="cardFold" aria-expanded="false" aria-controls="cardList" onclick="setCardOpen(!_cardOpen)"></button>
-      <ul class="rows hidden" id="cardList"></ul>
+      <ul class="rows" id="cardList"></ul>
     </section>
 
     <!-- 내보내기 -->
@@ -491,6 +493,40 @@ var _editGroup = null;  // 이름 변경 중인 그룹 id
     };
   });
 })();
+
+// 긴 목록 접기·펴기: 줄 수가 min 보다 많으면 접어 두고 목록 위에 단추를 붙임 (목록이 다시 그려지면 줄 수도 저절로 맞춤)
+// 새 목록도 접으려면 여기에 [이름, 세는 말, min] 만 넣으면 됨
+var FOLDS = {
+  groupList: ['그룹', '개', 5], allowedList: ['승인 계정', '개', 5], cardList: ['명단', '명', 1],
+  grList: ['그룹', '개', 5], dupList: ['중복 의심', '건', 5], homoList: ['동명이인', '건', 5]
+};
+var _foldOpen = {};
+function openFold(id) { _foldOpen[id] = true; renderFold(id); }
+function toggleFold(id) {
+  _foldOpen[id] = !_foldOpen[id];
+  renderFold(id);
+  // 긴 목록 중간에서 접으면 접기 단추가 있던 자리로 화면을 맞춤
+  var btn = $(id + 'Fold'), top = document.querySelector('.ad-top').offsetHeight;
+  if (!_foldOpen[id] && btn.getBoundingClientRect().top < top + 1) window.scrollBy(0, btn.parentNode.getBoundingClientRect().bottom - top - 160);
+}
+function renderFold(id) {
+  var f = FOLDS[id], n = $(id).children.length, btn = $(id + 'Fold'), on = !!_foldOpen[id], long = n > f[2];
+  btn.classList.toggle('hidden', !long);
+  $(id).classList.toggle('hidden', long && !on);
+  btn.setAttribute('aria-expanded', on);
+  btn.style.top = document.querySelector('.ad-top').offsetHeight + 'px';
+  btn.firstChild.textContent = f[0] + ' ' + n + f[1] + ' ' + (on ? '접기' : '펼치기');
+}
+Object.keys(FOLDS).forEach(function (id) {
+  var list = $(id), box = document.createElement('div'), btn = document.createElement('button');
+  box.className = 'fold-box';
+  btn.type = 'button'; btn.className = 'cfold hidden'; btn.id = id + 'Fold';
+  btn.setAttribute('aria-controls', id);
+  btn.innerHTML = '<span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  btn.onclick = function () { toggleFold(id); };
+  list.parentNode.insertBefore(box, list); box.appendChild(btn); box.appendChild(list);
+  new MutationObserver(function () { renderFold(id); }).observe(list, { childList: true });
+});
 
 initApp({ masterOnly: true, onStart: startAdmin });
 
@@ -591,7 +627,7 @@ function addGroup() {
   if (!n) return;
   if (sortedGroups().some(function (g) { return g.name === n; })) { notice('같은 이름이 있습니다', '"' + n + '" 그룹이 이미 있습니다.'); return; }
   var maxOrder = sortedGroups().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
-  _db.ref(ROOT + '/data/groups').push({ name: n, order: maxOrder + 1 }).then(function () { $('newGroup').value = ''; toast('그룹을 추가했습니다'); });
+  _db.ref(ROOT + '/data/groups').push({ name: n, order: maxOrder + 1 }).then(function () { $('newGroup').value = ''; openFold('groupList'); toast('그룹을 추가했습니다'); });
 }
 var GRIP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg>';
 
@@ -695,7 +731,7 @@ function guideHtml(txt) {
     if (!line.trim()) return;
     if ((m = line.match(/^#\s+(.*)/))) {
       closeList(); if (open) out.push('</div></details>');
-      out.push('<details class="g-sec"' + (open ? '' : ' open') + '><summary>' + guideInline(m[1]) + '</summary><div class="g-body">');
+      out.push('<details class="g-sec"><summary>' + guideInline(m[1]) + '</summary><div class="g-body">');
       open = true; return;
     }
     if (!open) { out.push('<details class="g-sec" open><summary>안내</summary><div class="g-body">'); open = true; }
@@ -818,7 +854,7 @@ function sentAgo(ts) {
   var days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86400000);
   return days <= 0 ? '오늘 보냄' : days + '일 전 보냄';
 }
-function setCardGroup(id) { _cardOpen = true; _cardGroup = id; renderCards(); }
+function setCardGroup(id) { openFold('cardList'); _cardGroup = id; renderCards(); }
 // 그룹 고르기 창 (아래에서 올라옴, PC에서는 가운데)
 var _cardGroupOpts = [];
 function openGroupPicker() {
@@ -844,23 +880,7 @@ function closeGroupPicker(now) {
   back.classList.remove('on');
   setTimeout(function () { back.remove(); }, 280);
 }
-// 명단 접기·펴기: 처음에는 접어 두고, 이름 찾기·그룹·상태를 고르면 저절로 펼침
-var _cardOpen = false;
-function setCardOpen(on) {
-  _cardOpen = on;
-  renderCardFold();
-  // 긴 명단 중간에서 접으면 접기 단추가 있던 자리로 화면을 맞춤
-  var sec = $('cardFold').closest('.sec'), top = document.querySelector('.ad-top').offsetHeight;
-  if (!on && $('cardFold').getBoundingClientRect().top < top + 1) window.scrollBy(0, sec.getBoundingClientRect().bottom - top - 160);
-}
-function renderCardFold() {
-  $('cardList').classList.toggle('hidden', !_cardOpen);
-  $('cardFold').setAttribute('aria-expanded', _cardOpen);
-  $('cardFold').style.top = document.querySelector('.ad-top').offsetHeight + 'px';
-  $('cardFold').innerHTML = '<span>명단 ' + _cardShown.length + '명 ' + (_cardOpen ? '접기' : '펼치기') + '</span>' +
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-}
-function setCardState(v) { _cardOpen = true; _cardState = v; if (v !== 'replied') _cardReply = 'all'; renderCards(); }
+function setCardState(v) { openFold('cardList'); _cardState = v; if (v !== 'replied') _cardReply = 'all'; renderCards(); }
 // '회신함' 안에서 참석·불참으로 나눠 보기
 var _cardReply = 'all';   // all 전체 회신 / yes 참석 / no 불참
 function setCardReply(v) { _cardReply = v; renderCards(); }
@@ -908,7 +928,6 @@ function renderCards() {
     ? function (a, b) { return (a.cardSentAt || 0) - (b.cardSentAt || 0) || byName(a, b); }   // 회신 없음: 오래 기다린 분부터
     : byName);
   _cardShown = arr.map(function (g) { return g.id; });
-  renderCardFold();
   Object.keys(_cardSel).forEach(function (id) { if (!guests[id]) delete _cardSel[id]; });   // 지워진 분은 선택에서 뺌
   $('cardList').innerHTML = arr.length ? arr.map(function (g) {
     var acts = g.cardToken
