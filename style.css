@@ -545,3 +545,11 @@ button.ex-hd i { font-style: normal; color: var(--sub); flex-shrink: 0; }
 .ex-ed { font-style: normal; font-size: 12px; font-weight: 700; color: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; flex-shrink: 0; }
 .ex-ul li.auto { cursor: default; } .ex-ul li.auto:active { background: none; }
 .ex-ul li.note { font-size: 12.5px; color: var(--sub); }
+
+/* 긴 목록 접기·펴기 단추: 펼친 동안에는 화면 위에 붙어 있어 어디서든 접을 수 있음 */
+.cfold { position: sticky; z-index: 5; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px 18px; margin-top: 8px;
+  border: 0; border-top: 1px solid var(--line); background: var(--accent-soft); color: var(--accent-dark); font-size: 14px; font-weight: 700; cursor: pointer; }
+.cfold svg { transition: transform .2s; }
+.cfold[aria-expanded="true"] svg { transform: rotate(180deg); }
+.card .cfold, .sec-bd .cfold { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; }
+.card .fold-box { margin-top: 8px; }

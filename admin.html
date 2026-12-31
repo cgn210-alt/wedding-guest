@@ -7,7 +7,7 @@
 <title>결혼식 하객 접수 관리자</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=38">
 <style>
   /* 관리자 화면은 연보라·하늘빛 (접수 화면 분홍과 구분, 관리자 썸네일과 같은 톤) */
   :root {
@@ -171,11 +171,6 @@
   .sec:has(.cfold) { overflow: clip; }
   .sec-hd + .fold-box { margin-top: 12px; }
   .sec-hd + .fold-box .cfold { margin-top: 0; }
-  .sec-bd .cfold { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; }
-  .cfold { position: sticky; z-index: 5; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px 18px; margin-top: 8px;
-    border: 0; border-top: 1px solid var(--line); background: var(--accent-soft); color: var(--accent-dark); font-size: 14px; font-weight: 700; cursor: pointer; }
-  .cfold svg { transition: transform .2s; }
-  .cfold[aria-expanded="true"] svg { transform: rotate(180deg); }
   .selacts { display: flex; gap: 8px; margin-top: 10px; }
   .selacts .b { flex: 1; }
   #grList .b:disabled, #grAllBtn:disabled, .selacts .b:disabled, .sq .b:disabled { opacity: .45; }
@@ -468,7 +463,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=35"></script>
+<script src="common.js?v=36"></script>
 <script src="group-report.js?v=37"></script>
 <script>
 var allowed = {};
@@ -494,38 +489,10 @@ var _editGroup = null;  // 이름 변경 중인 그룹 id
   });
 })();
 
-// 긴 목록 접기·펴기: 줄 수가 min 보다 많으면 접어 두고 목록 위에 단추를 붙임 (목록이 다시 그려지면 줄 수도 저절로 맞춤)
-// 새 목록도 접으려면 여기에 [이름, 세는 말, min] 만 넣으면 됨
-var FOLDS = {
+// 긴 목록 접기·펴기 (common.js setupFolds). 새 목록도 접으려면 여기에 [이름, 세는 말, min] 만 넣으면 됨
+setupFolds({
   groupList: ['그룹', '개', 5], allowedList: ['승인 계정', '개', 5], cardList: ['명단', '명', 1],
   grList: ['그룹', '개', 5], dupList: ['중복 의심', '건', 5], homoList: ['동명이인', '건', 5]
-};
-var _foldOpen = {};
-function openFold(id) { _foldOpen[id] = true; renderFold(id); }
-function toggleFold(id) {
-  _foldOpen[id] = !_foldOpen[id];
-  renderFold(id);
-  // 긴 목록 중간에서 접으면 접기 단추가 있던 자리로 화면을 맞춤
-  var btn = $(id + 'Fold'), top = document.querySelector('.ad-top').offsetHeight;
-  if (!_foldOpen[id] && btn.getBoundingClientRect().top < top + 1) window.scrollBy(0, btn.parentNode.getBoundingClientRect().bottom - top - 160);
-}
-function renderFold(id) {
-  var f = FOLDS[id], n = $(id).children.length, btn = $(id + 'Fold'), on = !!_foldOpen[id], long = n > f[2];
-  btn.classList.toggle('hidden', !long);
-  $(id).classList.toggle('hidden', long && !on);
-  btn.setAttribute('aria-expanded', on);
-  btn.style.top = document.querySelector('.ad-top').offsetHeight + 'px';
-  btn.firstChild.textContent = f[0] + ' ' + n + f[1] + ' ' + (on ? '접기' : '펼치기');
-}
-Object.keys(FOLDS).forEach(function (id) {
-  var list = $(id), box = document.createElement('div'), btn = document.createElement('button');
-  box.className = 'fold-box';
-  btn.type = 'button'; btn.className = 'cfold hidden'; btn.id = id + 'Fold';
-  btn.setAttribute('aria-controls', id);
-  btn.innerHTML = '<span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  btn.onclick = function () { toggleFold(id); };
-  list.parentNode.insertBefore(box, list); box.appendChild(btn); box.appendChild(list);
-  new MutationObserver(function () { renderFold(id); }).observe(list, { childList: true });
 });
 
 initApp({ masterOnly: true, onStart: startAdmin });

@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=38">
 <script src="https://cgn210-alt.github.io/updated.js"></script>
 </head>
 <body>
@@ -572,7 +572,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="common.js?v=35"></script>
+<script src="common.js?v=36"></script>
 <script src="group-report.js?v=37"></script>
 <script>
 var _loaded = { groups: false, guests: false };
@@ -619,6 +619,21 @@ function setPreview(on) {
   setTab(on ? 'recv' : 'set');
   toast(on ? '접수 담당자 화면으로 보는 중입니다' : '관리자 화면으로 돌아왔습니다');
 }
+// 긴 목록 접기·펴기 (common.js setupFolds): 새 목록도 접으려면 여기에 [이름, 세는 말, min, 세는 요소] 만 넣으면 됨
+setupFolds({
+  recentList: ['최근 접수', '명', 5], guestList: ['명단', '명', 5, 'li'],
+  gfList: ['그룹', '개', 5, '.gf-item'], gfTable: ['그룹별 표', '줄', 8], grList: ['그룹', '개', 5],
+  stSlList: ['명단', '명', 5], rsvpList: ['회신한 분', '명', 5], rsvpGroupTable: ['그룹별 표', '줄', 8], noReplyList: ['회신 없는 분', '명', 5],
+  acList: ['입금 명단', '명', 5, 'li'], bankOnlyList: ['계좌로만 보내신 분', '명', 5], groupTable: ['그룹별 표', '줄', 8], amountDist: ['금액', '가지', 8],
+  nowSlList: ['명단', '명', 5], nowWaitList: ['아직 안 오신 분', '명', 5], nowGroupTable: ['그룹별 표', '줄', 8],
+  stlTable: ['집계표', '줄', 8],
+  thList: ['답례 명단', '명', 5, 'li'], thsGroup: ['그룹별 표', '줄', 8], thsDay: ['날짜별 기록', '일', 8], thsLog: ['최근 기록', '건', 5, 'li[onclick]']
+}, {
+  fName: 'guestList', fGroup: 'guestList', fStatus: 'guestList',
+  gfSort: 'gfList', gfView: 'gfTable', stSlTabs: 'stSlList', stSlSearch: 'stSlList', acTabs: 'acList', acSearch: 'acList',
+  nowSlTabs: 'nowSlList', nowSlSearch: 'nowSlList', nowWaitSearch: 'nowWaitList',
+  thCats: 'thList', thState: 'thList', thSearch: 'thList', thGroup: 'thList'
+});
 window.onPopTab = function (t) { setTab(t, true); };
 initApp({ onStart: startApp });
 

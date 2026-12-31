@@ -527,3 +527,51 @@ function guideSamples(sec, saved) {
 }
 // 샘플의 ○○○ 자리에 이름 넣기
 function fillName(text, name) { return String(text || '').replace(/○○○/g, name || '○○○'); }
+
+/* ---------- 긴 목록 접기·펴기 (접수 화면·관리자 페이지 공용) ---------- */
+// defs = { 목록 id: [이름, 세는 말, min, 세는 요소(선택)] } : min 보다 많으면 접어 두고 목록 위에 단추를 붙임
+// 목록이 다시 그려지면 수도 저절로 맞춤. 표는 제목·합계 줄을 빼고 셈
+// openers = { 찾기 칸·고르기·단추 묶음 id: 목록 id } : 찾거나 고르면 그 목록을 저절로 펼침
+var FOLDS = {}, _foldOpen = {};
+function foldTop() { var h = document.querySelector('.ad-top, .top'); return h ? h.offsetHeight : 0; }
+function foldCount(id) {
+  var el = $(id), sel = FOLDS[id][3];
+  if (sel) return el.querySelectorAll(sel).length;
+  if (el.tagName !== 'TABLE') return el.children.length;
+  return Array.prototype.filter.call(el.rows, function (r) { return r.querySelector('td') && !/\b(sum|sec-row)\b/.test(r.className); }).length;
+}
+function openFold(id) { _foldOpen[id] = true; renderFold(id); }
+function toggleFold(id) {
+  _foldOpen[id] = !_foldOpen[id];
+  renderFold(id);
+  // 긴 목록 중간에서 접으면 접기 단추가 있던 자리로 화면을 맞춤
+  var btn = $(id + 'Fold'), top = foldTop();
+  if (!_foldOpen[id] && btn.getBoundingClientRect().top < top + 1) window.scrollBy(0, btn.parentNode.getBoundingClientRect().bottom - top - 160);
+}
+function renderFold(id) {
+  var f = FOLDS[id], n = foldCount(id), btn = $(id + 'Fold'), on = !!_foldOpen[id], long = n > f[2];
+  btn.classList.toggle('hidden', !long);
+  btn.nextSibling.classList.toggle('hidden', long && !on);
+  btn.setAttribute('aria-expanded', on);
+  btn.style.top = foldTop() + 'px';
+  btn.firstChild.textContent = f[0] + ' ' + n + f[1] + ' ' + (on ? '접기' : '펼치기');
+}
+function setupFolds(defs, openers) {
+  FOLDS = defs;
+  Object.keys(defs).forEach(function (id) {
+    var list = $(id), body = list.tagName === 'TABLE' ? list.parentNode : list;
+    var box = document.createElement('div'), btn = document.createElement('button');
+    box.className = 'fold-box';
+    btn.type = 'button'; btn.className = 'cfold hidden'; btn.id = id + 'Fold';
+    btn.setAttribute('aria-controls', id);
+    btn.innerHTML = '<span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    btn.onclick = function () { toggleFold(id); };
+    body.parentNode.insertBefore(box, body); box.appendChild(btn); box.appendChild(body);
+    new MutationObserver(function () { renderFold(id); }).observe(list, { childList: true });
+  });
+  Object.keys(openers || {}).forEach(function (k) {
+    var el = $(k), id = openers[k];
+    if (/^(INPUT|SELECT)$/.test(el.tagName)) ['input', 'change'].forEach(function (ev) { el.addEventListener(ev, function () { if (el.value.trim()) openFold(id); }); });
+    else el.addEventListener('click', function (e) { if (e.target.closest('button')) openFold(id); });
+  });
+}
