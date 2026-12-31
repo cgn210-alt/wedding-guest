@@ -269,7 +269,7 @@
         <button data-k="in" onclick="setLedger('in')">수입</button>
         <button data-k="out" onclick="setLedger('out')">지출</button>
       </div>
-      <div class="led-bar"><span class="muted">분류를 누르면 내역이 펼쳐지고, 내역을 누르면 고치거나 지웁니다.</span><button class="btn sm" id="ledAllBtn" onclick="toggleLedgerAll()">모두 펼치기</button></div>
+      <div class="led-bar"><span class="muted">항목을 누르면 내역이 펼쳐지고, 내역을 누르면 고치거나 지웁니다.</span><button class="btn sm" id="ledAllBtn" onclick="toggleLedgerAll()">모두 펼치기</button></div>
       <div id="exList"></div>
     </div>
     <div class="card">
@@ -475,13 +475,12 @@
     <h3 id="exTitle">지출 추가</h3>
     <div class="rl-desc hidden" id="exInNote" style="margin-bottom:10px">축의금은 접수 기록에서 자동으로 들어옵니다. 여기에는 축의금이 아닌 수입만 넣어 주세요. 축의금을 다시 넣으면 두 번 잡힙니다.</div>
     <div class="field">
-      <label>분류</label>
-      <select id="exCat" class="input" onchange="syncExCat()"></select>
+      <label>항목</label>
+      <select id="exCat" class="input" onchange="syncExCat(); if (this.value === EX_NEW) $('exCatText').focus()"></select>
     </div>
     <div class="field" id="exCatTextField">
-      <label>기타 분류 이름 <small id="exCatTextHint"></small></label>
-      <input id="exCatText" class="input" autocomplete="off" list="exCatList">
-      <datalist id="exCatList"></datalist>
+      <label>새 항목 이름 <small id="exCatTextHint"></small></label>
+      <input id="exCatText" class="input" autocomplete="off" maxlength="30">
     </div>
     <div class="field">
       <label>내용 <small id="exItemHint"></small></label>
@@ -1056,6 +1055,7 @@ var IN_CATS = ['가족 지원금', '신랑·신부 부담금', '보증금 반환
 var EX_CATS = ['예식장 대관', '식대', '스드메 (스튜디오·드레스·메이크업)', '한복·예복', '꽃·장식', '사진·영상', '청첩장·답례품', '사례비 (주례·축가·반주)', '교통·숙박', '할인·환급', '기타'];
 // 할인·환급은 지출에서 빼는 금액: 음수로 저장 (입력은 양수로 받음)
 var EX_MINUS = '할인·환급';
+var EX_NEW = '__new';   // 항목 고르기의 '새 항목 이름 넣기'
 var _exId = null, _exKind = 'out';
 function exCatName(e) { return e.cat === '기타' ? (String(e.catText || '').trim() || '기타') : (e.cat || '기타'); }
 function ledArr(m) { return Object.keys(m).map(function (id) { return Object.assign({ id: id }, m[id]); }); }
@@ -1260,7 +1260,7 @@ function renderLedger(t) {
   $('ledAllBtn').textContent = _ledKeys.every(function (k) { return _ledOpen[k]; }) ? '모두 접기' : '모두 펼치기';
 }
 function syncExCat() {
-  $('exCatTextField').classList.toggle('hidden', $('exCat').value !== '기타');
+  $('exCatTextField').classList.toggle('hidden', $('exCat').value !== EX_NEW);
   $('exAmountHint').textContent = _exKind === 'out' && $('exCat').value === EX_MINUS ? '원 · 할인받은 금액을 그대로 적으면 지출에서 뺍니다' : '원';
 }
 function parseExAmount() { return parseInt(String($('exAmount').value).replace(/[^\d]/g, ''), 10) || 0; }
@@ -1271,18 +1271,19 @@ function openExpense(id, kind) {
   var isIn = _exKind === 'in', lb = isIn ? '수입' : '지출', cats = isIn ? IN_CATS : EX_CATS;
   var e = id ? (isIn ? incomes : expenses)[id] : null;
   _exId = e ? id : null;
-  $('exCat').innerHTML = cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
-  // 기타에서 전에 쓴 분류 이름을 고를 수 있게
-  var used = {}; (isIn ? inArr() : exArr()).forEach(function (x) { if (x.cat === '기타' && x.catText) used[x.catText] = 1; });
-  $('exCatList').innerHTML = Object.keys(used).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  // 기본 항목 + 전에 직접 넣은 항목 이름 + 새 항목 이름 넣기
+  var base = cats.filter(function (c) { return c !== '기타'; });
+  var own = (isIn ? inGroups() : exGroups()).map(function (g) { return g.name; }).filter(function (n) { return base.indexOf(n) < 0; });
+  function opt(v, t) { return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }
+  $('exCat').innerHTML = base.concat(own).map(function (c) { return opt(c, c); }).join('') + opt(EX_NEW, '+ 새 항목 이름 넣기');
   $('exTitle').textContent = lb + (e ? ' 수정' : ' 추가');
   $('exInNote').classList.toggle('hidden', !isIn);
-  $('exCatTextHint').textContent = isIn ? '직접 입력 · 예: 이자, 물품 판매' : '직접 입력 · 예: 폐백, 피로연, 신혼여행';
+  $('exCatTextHint').textContent = isIn ? '예: 이자, 물품 판매' : '예: 폐백, 피로연, 신혼여행';
   $('exItemHint').textContent = isIn ? '예: 부모님 지원금, 대관 보증금 반환' : '예: 아펠가모 대관료, 꽃장식 잔금';
   $('exMemoHint').textContent = isIn ? '선택 · 보낸 사람, 받은 계좌, 날짜 등' : '선택 · 지불한 사람, 계약금/잔금, 날짜 등';
   $('exDelBtn').textContent = '이 ' + lb + ' 삭제';
-  $('exCat').value = e && cats.indexOf(e.cat) >= 0 ? e.cat : (e ? '기타' : cats[0]);
-  $('exCatText').value = e ? (e.cat === '기타' ? (e.catText || '') : (cats.indexOf(e.cat) < 0 ? e.cat || '' : '')) : '';
+  $('exCat').value = e ? exCatName(e) : base[0];
+  $('exCatText').value = '';
   $('exItem').value = e ? e.item || '' : '';
   $('exAmount').value = e && e.amount ? Math.abs(Number(e.amount)).toLocaleString('ko-KR') : '';
   $('exMemo').value = e ? e.memo || '' : '';
@@ -1295,12 +1296,16 @@ function openExpense(id, kind) {
 }
 function closeExpense() { if (!closeLayer('expense')) { $('exBg').classList.add('hidden'); _exId = null; } }
 function saveExpense() {
-  var cat = $('exCat').value, catText = $('exCatText').value.trim(), item = $('exItem').value.trim(), amount = parseExAmount();
-  if (cat === '기타' && !catText) { notice('분류 이름을 입력해 주세요', '기타를 고르면 분류 이름을 직접 적습니다. 예: ' + (_exKind === 'in' ? '이자' : '폐백, 피로연')); return; }
+  var isNew = $('exCat').value === EX_NEW, item = $('exItem').value.trim(), amount = parseExAmount();
+  var name = isNew ? $('exCatText').value.trim().replace(/\s+/g, ' ') : $('exCat').value;
+  if (!name) { notice('새 항목 이름을 입력해 주세요', '예: ' + (_exKind === 'in' ? '이자' : '폐백, 피로연')); return; }
+  // 기본 항목은 cat, 직접 넣은 이름은 cat='기타' + catText 로 저장 (화면에는 이름만 나옴)
+  var isBase = name !== '기타' && (_exKind === 'in' ? IN_CATS : EX_CATS).indexOf(name) >= 0;
+  var cat = isBase ? name : '기타', catText = isBase || name === '기타' ? null : name;
   if (!item) { notice('내용을 입력해 주세요', _exKind === 'in' ? '예: 부모님 지원금' : '예: 아펠가모 대관료'); return; }
   if (!amount) { notice('금액을 입력해 주세요'); return; }
   if (_exKind === 'out' && cat === EX_MINUS) amount = -amount;
-  var data = { cat: cat, catText: cat === '기타' ? catText : null, item: item, amount: amount, memo: $('exMemo').value.trim() || null,
+  var data = { cat: cat, catText: catText, item: item, amount: amount, memo: $('exMemo').value.trim() || null,
                updatedAt: firebase.database.ServerValue.TIMESTAMP, updatedBy: _me.email };
   var p, path = ROOT + '/data/' + (_exKind === 'in' ? 'incomes' : 'expenses');
   _ledOpen[_exKind + ':' + exCatName({ cat: cat, catText: catText })] = true;   // 저장한 분류는 펼쳐서 보여 줌
