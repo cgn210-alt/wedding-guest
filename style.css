@@ -529,3 +529,19 @@ body:not(.staff) .staff-only { display: none !important; }
 .gr-list .sb { font-size: 12.5px; color: var(--sub); margin-top: 1px; line-height: 1.45; }
 .gr-list .b { padding: 8px 12px; font-size: 13px; flex-shrink: 0; }
 .gr-list .b:disabled, #grAllBtn:disabled { opacity: .45; }
+
+/* 정산: 수입·지출 내역 관리 */
+.led-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.led-add .btn { color: #fff; border-color: transparent; }
+.led-add .in, .led-add .in:hover { background: #1d4ed8; } .led-add .out, .led-add .out:hover { background: #b45309; }
+.led-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; font-size: 13px; }
+.led-bar .btn { flex-shrink: 0; }
+.led-hd { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 2px 8px; font-size: 16px; }
+.led-hd b, .led-hd span { font-weight: 800; }
+.led-hd.in { color: #1d4ed8; } .led-hd.out { color: #b45309; }
+button.ex-hd { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 46px; }
+button.ex-hd b { flex: 1; min-width: 0; } button.ex-hd span { flex-shrink: 0; }
+button.ex-hd i { font-style: normal; color: var(--sub); flex-shrink: 0; }
+.ex-ed { font-style: normal; font-size: 12px; font-weight: 700; color: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; flex-shrink: 0; }
+.ex-ul li.auto { cursor: default; } .ex-ul li.auto:active { background: none; }
+.ex-ul li.note { font-size: 12.5px; color: var(--sub); }
